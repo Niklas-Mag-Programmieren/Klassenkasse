@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Klassenkasse</title>
+    <meta name="theme-color" content="#1d4ed8">
+    <script>
+        // Gespeichertes Design sofort setzen, damit nichts flackert
+        (function () {
+            var design = "finanz";
+            try {
+                design = localStorage.getItem("klassenkasse_design");
+                if (design !== "bunt" && design !== "finanz" && design !== "dunkel") {
+                    design = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dunkel" : "finanz";
+                }
+            } catch (fehler) {
+                design = "finanz";
+            }
+            document.documentElement.setAttribute("data-theme", design);
+        })();
+    </script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- DESIGN AUSWÄHLEN -->
+    <div class="theme-wahl" role="group" aria-label="Design auswählen">
+        <span class="theme-label">Design wählen:</span>
+        <button type="button" data-design="bunt" aria-pressed="false">🎨 Bunt</button>
+        <button type="button" data-design="finanz" aria-pressed="false">💼 Finanz</button>
+        <button type="button" data-design="dunkel" aria-pressed="false">🌙 Dunkel</button>
+    </div>
+
+    <!-- LOGIN / REGISTRIERUNG -->
+    <div id="authBereich">
+        <h1>Klassenkasse</h1>
+        <div id="anmeldeFormular" class="auth-box">
+            <p class="auth-hinweis">Melde dich mit deiner E-Mail-Adresse an. Darüber kannst du auch dein Passwort zurücksetzen.</p>
+            <label for="emailInput">E-Mail-Adresse</label>
+            <input type="email" id="emailInput" placeholder="name@beispiel.de" autocomplete="email" inputmode="email" maxlength="254">
+            <label for="passwortInput">Passwort (mindestens 8 Zeichen)</label>
+            <input type="password" id="passwortInput" placeholder="Dein Passwort" autocomplete="current-password" maxlength="128">
+            <div class="auth-buttons">
+                <button type="button" onclick="registrieren()">Konto erstellen</button>
+                <button type="button" onclick="anmelden()">Anmelden</button>
+            </div>
+            <button type="button" id="passwortVergessenButton" class="text-knopf">Passwort vergessen?</button>
+            <div class="gast-box">
+                <p class="auth-hinweis">Du willst kein Konto? Dann nutze die App ohne Anmeldung. Deine Daten bleiben nur auf diesem Gerät und in diesem Browser gespeichert.</p>
+                <button type="button" id="gastModusButton" class="gast-knopf">Ohne Anmeldung nutzen (nur lokal)</button>
+            </div>
+            <p id="authFehler" class="auth-meldung" role="status" aria-live="polite"></p>
+        </div>
+        <form id="passwortVergessenForm" class="auth-box versteckt">
+            <h2>Passwort zurücksetzen</h2>
+            <p class="auth-hinweis">Gib deine E-Mail-Adresse ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegen kannst.</p>
+            <label for="wiederherstellungEmailInput">E-Mail-Adresse</label>
+            <input type="email" id="wiederherstellungEmailInput" autocomplete="email" inputmode="email" maxlength="254" required>
+            <button type="submit" id="passwortLinkButton">Link senden</button>
+            <button type="button" id="zurAnmeldungButton" class="text-knopf">Zurück zur Anmeldung</button>
+            <p id="passwortResetMeldung" class="auth-meldung" role="status" aria-live="polite"></p>
+        </form>
+        <form id="passwortNeuForm" class="auth-box versteckt">
+            <h2>Neues Passwort festlegen</h2>
+            <p class="auth-hinweis">Wähle ein neues Passwort mit mindestens 8 Zeichen.</p>
+            <label for="neuesPasswortInput">Neues Passwort</label>
+            <input type="password" id="neuesPasswortInput" autocomplete="new-password" minlength="8" maxlength="128" required>
+            <label for="neuesPasswortWiederholungInput">Neues Passwort wiederholen</label>
+            <input type="password" id="neuesPasswortWiederholungInput" autocomplete="new-password" minlength="8" maxlength="128" required>
+            <button type="submit" id="passwortNeuButton">Passwort speichern</button>
+            <p id="passwortNeuMeldung" class="auth-meldung" role="status" aria-live="polite"></p>
+        </form>
+    </div>
+
+    <!-- KASSEN-ÜBERSICHT (nach dem Login) -->
+    <div id="kassenBereich" class="versteckt">
+        <h1>Deine Klassenkassen</h1>
+        <button onclick="abmelden()" class="abmelden-btn">Abmelden</button>
+        <div class="gast-hinweis" role="note">
+            <strong>Gastmodus:</strong> Deine Daten liegen nur auf diesem Gerät. Wenn du den Browserspeicher löschst, sind sie weg. Lade deshalb regelmäßig den Bericht herunter. Für den Zugriff von mehreren Geräten tippe auf „Abmelden“ und erstelle ein Konto.
+        </div>
+        <details class="konto-datenschutz-box">
+            <summary>Konto & Datenschutz</summary>
+            <p id="kontoEmailAnzeige"></p>
+            <hr>
+            <h3>Konto und alle Daten löschen</h3>
+            <p>Dadurch werden dein Konto, alle Klassenkassen, Schülerbeiträge und Ausgaben dauerhaft gelöscht.</p>
+            <label for="kontoLoeschBestaetigung">Tippe LÖSCHEN zur Bestätigung</label>
+            <input type="text" id="kontoLoeschBestaetigung" autocomplete="off">
+            <button type="button" id="kontoLoeschenButton" class="konto-loeschen-btn" disabled>Konto und Daten löschen</button>
+            <p id="kontoLoeschenMeldung" class="auth-meldung" role="status" aria-live="polite"></p>
+        </details>
+        <ul id="kassenListe" class="kassen-liste"></ul>
+
+        <section class="kasse-erstellen-box" aria-labelledby="kasseErstellenTitel">
+            <h2 id="kasseErstellenTitel">Klassenkasse anlegen</h2>
+            <p>Gib deiner Kasse einen Namen, zum Beispiel „Klasse 4a“ oder „Abschlussfahrt“.</p>
+            <form id="kasseErstellenForm">
+                <label for="kassenNameInput">Name der Klassenkasse</label>
+                <div class="kasse-erstellen-zeile">
+                    <input type="text" id="kassenNameInput" placeholder="z. B. Klasse 4a" maxlength="60" required>
+                    <button type="submit" id="kasseErstellenButton">Kasse anlegen</button>
+                </div>
+                <p id="kasseErstellenMeldung" class="formular-meldung" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
+        <details class="support-box">
+            <summary>💬 Support & Feedback</summary>
+            <p>Schreibe eine Frage, einen Fehler oder einen Verbesserungsvorschlag. Bitte keine Passwörter oder Schülernamen eingeben.</p>
+            <form class="support-form">
+                <label>Art der Nachricht
+                    <select name="category" required>
+                        <option value="frage">Frage</option>
+                        <option value="bug">Fehler oder Bug</option>
+                        <option value="verbesserung">Verbesserungsvorschlag</option>
+                    </select>
+                </label>
+                <label>Deine Nachricht
+                    <textarea name="message" rows="4" minlength="5" maxlength="3000" required placeholder="Beschreibe kurz, wobei du Hilfe brauchst …"></textarea>
+                </label>
+                <button type="submit">Nachricht senden</button>
+                <p class="support-meldung formular-meldung" role="status" aria-live="polite"></p>
+            </form>
+            <section class="support-verlauf" aria-labelledby="supportVerlaufUebersichtTitel">
+                <div class="support-verlauf-kopf">
+                    <h3 id="supportVerlaufUebersichtTitel">Meine Nachrichten &amp; Antworten</h3>
+                    <button type="button" class="support-aktualisieren">Aktualisieren</button>
+                </div>
+                <div class="support-nachrichten" aria-live="polite"><p>Deine Support-Nachrichten werden geladen …</p></div>
+            </section>
+        </details>
+    </div>
+
+    <!-- HAUPT-APP (eine geöffnete Klassenkasse) -->
+    <div id="appBereich" class="versteckt">
+        <button onclick="zurueckZurUebersicht()" class="zurueck-btn">← Alle Kassen</button>
+        <h1 id="kassenTitel">Klassenkasse</h1>
+        <div class="bericht-aktionen">
+            <button type="button" id="berichtHerunterladenButton">Bericht herunterladen</button>
+            <button type="button" id="berichtDruckenButton">Bericht drucken</button>
+        </div>
+
+        <div class="kassenstand">
+            <div>Eingenommen: <span id="summeEinnahmen">0</span> €</div>
+            <div>Ausgegeben: <span id="summeAusgaben">0</span> €</div>
+            <div class="stand">Kassenstand: <span id="kassenstand">0</span> €</div>
+        </div>
+
+        <h2>Schülerbeiträge</h2>
+        <div class="beitrags-uebersicht" aria-live="polite">
+            <div><span>Beiträge gesamt</span><strong><span id="beitraegeGesamt">0,00</span> €</strong></div>
+            <div><span>Bezahlt</span><strong class="beitrag-bezahlt"><span id="beitraegeBezahlt">0,00</span> €</strong></div>
+            <div><span>Noch offen</span><strong class="beitrag-offen"><span id="beitraegeOffen">0,00</span> €</strong></div>
+        </div>
+        <div class="eintrag-form">
+            <input type="text" id="nameInput" placeholder="Name des Schülers">
+            <div class="betrag-wrapper">
+                <span>€</span>
+                <input type="number" id="betragInput" placeholder="0">
+            </div>
+            <button onclick="schuelerHinzufuegen()">Hinzufügen</button>
+        </div>
+        <details class="mehrere-schueler-box">
+            <summary>Mehrere Schüler auf einmal hinzufügen</summary>
+            <p>Fotografiere oder wähle eine Liste aus. Die App liest den gesamten Text. Danach kannst du Namen herausfiltern und prüfen.</p>
+            <form id="mehrereSchuelerForm">
+                <input type="file" id="schuelerFotoInput" accept="image/*" capture="environment" multiple hidden>
+                <button type="button" id="schuelerFotoButton" class="foto-auslesen-btn">📷 Text aus Foto lesen</button>
+                <p class="foto-hinweis">Du kannst mehrere Seitenfotos auswählen. Das Foto wird nicht in der Klassenkasse gespeichert.</p>
+                <p id="fotoAuslesenMeldung" class="foto-meldung" role="status" aria-live="polite"></p>
+                <label for="erkannterTextInput">Vollständiger erkannter Text</label>
+                <textarea id="erkannterTextInput" rows="8" placeholder="Nach dem Foto erscheint hier der gesamte erkannte Text."></textarea>
+                <button type="button" id="namenTextFilternButton" class="text-filtern-btn">Namen aus dem Text herausfiltern</button>
+                <p id="namenTextFilterMeldung" class="text-filter-meldung" role="status" aria-live="polite"></p>
+                <label for="mehrereNamenInput">Erkannte Namen (bitte prüfen)</label>
+                <textarea id="mehrereNamenInput" rows="5" placeholder="Die erkannten Namen erscheinen hier. Du kannst sie auch ändern." required></textarea>
+                <label for="mehrereBetragInput">Beitrag pro Schüler</label>
+                <div class="betrag-wrapper">
+                    <span>€</span>
+                    <input type="number" id="mehrereBetragInput" min="0" step="0.01" placeholder="z. B. 10,00" required>
+                </div>
+                <button type="submit" id="mehrereSchuelerButton">Alle hinzufügen</button>
+                <p id="mehrereSchuelerMeldung" class="formular-meldung" role="status" aria-live="polite"></p>
+            </form>
+            <section class="support-verlauf" aria-labelledby="supportVerlaufKasseTitel">
+                <div class="support-verlauf-kopf">
+                    <h3 id="supportVerlaufKasseTitel">Meine Nachrichten &amp; Antworten</h3>
+                    <button type="button" class="support-aktualisieren">Aktualisieren</button>
+                </div>
+                <div class="support-nachrichten" aria-live="polite"><p>Deine Support-Nachrichten werden geladen …</p></div>
+            </section>
+        </details>
+        <div class="schueler-filter" role="group" aria-label="Schülerbeiträge filtern">
+            <button type="button" class="filter-knopf aktiv" data-filter="alle" aria-pressed="true">Alle</button>
+            <button type="button" class="filter-knopf" data-filter="offen" aria-pressed="false">Noch offen</button>
+            <button type="button" class="filter-knopf" data-filter="bezahlt" aria-pressed="false">Bezahlt</button>
+            <span id="schuelerFilterAnzahl" class="filter-anzahl" aria-live="polite"></span>
+        </div>
+        <label class="schueler-suche-label" for="schuelerSuche">Schüler suchen</label>
+        <input type="search" id="schuelerSuche" class="schueler-suche" placeholder="Name eingeben…" autocomplete="off">
+        <ul id="schuelerListe"></ul>
+        <p id="schuelerKeineTreffer" class="keine-treffer versteckt" role="status">Keine passenden Schüler gefunden.</p>
+
+        <h2>Ausgaben</h2>
+        <div class="eintrag-form">
+            <input type="text" id="zweckInput" placeholder="Wofür?">
+            <div class="betrag-wrapper">
+                <span>€</span>
+                <input type="number" id="ausgabeBetragInput" placeholder="0">
+            </div>
+            <button onclick="ausgabeHinzufuegen()">Hinzufügen</button>
+        </div>
+        <ul id="ausgabenListe"></ul>
+
+        <details class="support-box">
+            <summary>💬 Support & Feedback</summary>
+            <p>Schreibe eine Frage, einen Fehler oder einen Verbesserungsvorschlag. Bitte keine Passwörter oder Schülernamen eingeben.</p>
+            <form class="support-form">
+                <label>Art der Nachricht
+                    <select name="category" required>
+                        <option value="frage">Frage</option>
+                        <option value="bug">Fehler oder Bug</option>
+                        <option value="verbesserung">Verbesserungsvorschlag</option>
+                    </select>
+                </label>
+                <label>Deine Nachricht
+                    <textarea name="message" rows="4" minlength="5" maxlength="3000" required placeholder="Beschreibe kurz, wobei du Hilfe brauchst …"></textarea>
+                </label>
+                <button type="submit">Nachricht senden</button>
+                <p class="support-meldung formular-meldung" role="status" aria-live="polite"></p>
+            </form>
+        </details>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js"></script>
+</body>
+</html>

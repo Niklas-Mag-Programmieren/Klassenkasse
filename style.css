@@ -1,0 +1,1345 @@
+/* =====================================================
+   Klassenkasse – Design mit drei Themes
+   Themes: finanz (Standard), bunt, dunkel
+   Umschalten über <html data-theme="...">
+   ===================================================== */
+
+/* ---------- Theme: Finanz (Standard) ---------- */
+:root {
+    color-scheme: light;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --page-bg: linear-gradient(160deg, #e9eff8 0%, #f4f7fb 55%, #e8f1f8 100%);
+    --card: #ffffff;
+    --soft: #f6f8fb;
+    --input: #ffffff;
+    --border: #dde4ee;
+    --border-strong: #c3cedd;
+    --text: #0f172a;
+    --muted: #5b6b82;
+    --heading: #0b2a5b;
+    --primary: #1d4ed8;
+    --primary-hover: #1e40af;
+    --on-primary: #ffffff;
+    --primary-soft: #e8efff;
+    --primary-soft-text: #1e3a8a;
+    --ok-bg: #e0f5ea;
+    --ok: #047857;
+    --warn-bg: #fff3d9;
+    --warn: #8f5509;
+    --danger: #c62828;
+    --danger-bg: #fff1f1;
+    --danger-border: #f2caca;
+    --danger-solid: #b42318;
+    --danger-solid-hover: #8f1c14;
+    --error: #b42318;
+    --chip-bg: #eef2f9;
+    --chip-text: #475a78;
+    --topbar: linear-gradient(90deg, #1d4ed8, #0ea5e9);
+    --hero: linear-gradient(135deg, #0b2a5b 0%, #1d4ed8 100%);
+    --on-hero: #ffffff;
+    --shadow: 0 14px 40px rgba(15, 23, 42, .10);
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, .06);
+    --focus: rgba(29, 78, 216, .28);
+    --backdrop: rgba(15, 23, 42, .5);
+    --radius: 16px;
+    --radius-sm: 10px;
+}
+
+/* ---------- Theme: Freundlich & bunt ---------- */
+html[data-theme="bunt"] {
+    --font: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --page-bg:
+        radial-gradient(circle at 10% 10%, rgba(255, 107, 157, .30), transparent 38%),
+        radial-gradient(circle at 90% 20%, rgba(255, 201, 60, .30), transparent 36%),
+        radial-gradient(circle at 50% 95%, rgba(46, 196, 166, .30), transparent 40%),
+        linear-gradient(160deg, #f1eaff 0%, #fff4f8 100%);
+    --card: #fffdfb;
+    --soft: #faf6ff;
+    --input: #ffffff;
+    --border: #e8dcfb;
+    --border-strong: #cdb8f3;
+    --text: #2b2350;
+    --muted: #6d6490;
+    --heading: #5b34d6;
+    --primary: #7c4dff;
+    --primary-hover: #6a3ae8;
+    --on-primary: #ffffff;
+    --primary-soft: #efe8ff;
+    --primary-soft-text: #5b34d6;
+    --ok-bg: #d8f6e8;
+    --ok: #0b8a5c;
+    --warn-bg: #ffefc0;
+    --warn: #86560a;
+    --danger: #d6336c;
+    --danger-bg: #fff0f5;
+    --danger-border: #f8c4d6;
+    --danger-solid: #d6336c;
+    --danger-solid-hover: #b5235a;
+    --error: #c2255c;
+    --chip-bg: #f3edff;
+    --chip-text: #5e4bb0;
+    --topbar: linear-gradient(90deg, #ff6b9d, #ffc93c, #2ec4a6, #7c4dff);
+    --hero: linear-gradient(135deg, #7c4dff 0%, #ff6b9d 100%);
+    --on-hero: #ffffff;
+    --shadow: 0 16px 44px rgba(124, 77, 255, .18);
+    --shadow-sm: 0 3px 10px rgba(124, 77, 255, .10);
+    --focus: rgba(124, 77, 255, .32);
+    --backdrop: rgba(43, 35, 80, .5);
+    --radius: 24px;
+    --radius-sm: 14px;
+}
+
+/* ---------- Theme: Dunkel ---------- */
+html[data-theme="dunkel"] {
+    color-scheme: dark;
+    --page-bg: linear-gradient(160deg, #080d1a 0%, #0f172a 100%);
+    --card: #131c31;
+    --soft: #19243d;
+    --input: #0f1729;
+    --border: #26334f;
+    --border-strong: #3a4a6b;
+    --text: #e6ebf5;
+    --muted: #97a6c2;
+    --heading: #f1f5ff;
+    --primary: #5b9bff;
+    --primary-hover: #7db0ff;
+    --on-primary: #07101f;
+    --primary-soft: #1d2b4d;
+    --primary-soft-text: #a9c8ff;
+    --ok-bg: #123a2b;
+    --ok: #4ade80;
+    --warn-bg: #3a2c0d;
+    --warn: #fbbf24;
+    --danger: #ff8a8a;
+    --danger-bg: #3a1a1f;
+    --danger-border: #6b2a33;
+    --danger-solid: #dc2626;
+    --danger-solid-hover: #b91c1c;
+    --error: #ff8a80;
+    --chip-bg: #1e2b47;
+    --chip-text: #aebddb;
+    --topbar: linear-gradient(90deg, #5b9bff, #a78bfa);
+    --hero: linear-gradient(135deg, #1e3a8a 0%, #4f46e5 100%);
+    --on-hero: #ffffff;
+    --shadow: 0 16px 44px rgba(0, 0, 0, .55);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, .35);
+    --focus: rgba(91, 155, 255, .40);
+    --backdrop: rgba(0, 0, 0, .65);
+}
+
+/* ---------- Grundlagen ---------- */
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-height: 100%;
+    background: var(--page-bg);
+    background-attachment: fixed;
+}
+
+body {
+    position: relative;
+    font-family: var(--font);
+    color: var(--text);
+    line-height: 1.45;
+    max-width: 600px;
+    min-height: 70vh;
+    margin: 40px auto;
+    padding: 28px;
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+body::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 6px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--topbar);
+}
+
+h1 {
+    margin: 8px 0 14px;
+    color: var(--heading);
+    font-size: 1.75rem;
+    letter-spacing: -.01em;
+}
+
+h2 {
+    margin: 30px 0 12px;
+    color: var(--heading);
+    font-size: 1.25rem;
+}
+
+h3 {
+    color: var(--heading);
+}
+
+a {
+    color: var(--primary);
+}
+
+.versteckt {
+    display: none !important;
+}
+
+/* ---------- Eingabefelder ---------- */
+input,
+select,
+textarea {
+    font-family: inherit;
+    color: var(--text);
+}
+
+input {
+    padding: 9px 10px;
+    margin-right: 8px;
+}
+
+input:not([type="checkbox"]):not([type="date"]),
+select,
+textarea {
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--input);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--muted);
+    opacity: .75;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 1px;
+    border-color: var(--primary);
+}
+
+input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin: 0 4px 0 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+/* ---------- Buttons ---------- */
+button {
+    padding: 9px 16px;
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--soft);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background-color .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+
+button:hover:not(:disabled) {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+}
+
+button:active:not(:disabled) {
+    transform: scale(.97);
+}
+
+/* Hauptbuttons */
+.eintrag-form > button,
+.mehrere-schueler-box form > button,
+.kasse-erstellen-zeile button,
+.support-form button,
+.schuljahr-dialog button:not(.text-knopf),
+.auth-buttons button:last-child,
+form.auth-box button[type="submit"],
+.filter-knopf.aktiv {
+    border: 0;
+    background: var(--primary);
+    color: var(--on-primary);
+    box-shadow: var(--shadow-sm);
+}
+
+.eintrag-form > button:hover:not(:disabled),
+.mehrere-schueler-box form > button:hover:not(:disabled),
+.kasse-erstellen-zeile button:hover:not(:disabled),
+.support-form button:hover:not(:disabled),
+.schuljahr-dialog button:not(.text-knopf):hover:not(:disabled),
+.auth-buttons button:last-child:hover:not(:disabled),
+form.auth-box button[type="submit"]:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border: 0;
+}
+
+button:disabled {
+    cursor: wait;
+    opacity: .6;
+}
+
+.text-knopf,
+.schuljahr-dialog .text-knopf {
+    align-self: flex-start;
+    padding: 3px 0;
+    border: 0;
+    background: transparent;
+    color: var(--primary);
+    box-shadow: none;
+    text-decoration: underline;
+    font-weight: 500;
+}
+
+.text-knopf:hover:not(:disabled),
+.schuljahr-dialog .text-knopf:hover:not(:disabled) {
+    background: transparent;
+    color: var(--primary-hover);
+    border: 0;
+}
+
+.abmelden-btn {
+    float: right;
+}
+
+.zurueck-btn {
+    margin: 4px 0 10px;
+}
+
+/* ---------- Design-Auswahl ---------- */
+.theme-wahl {
+    position: relative;
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 14px;
+}
+
+.theme-wahl .theme-label {
+    align-self: center;
+    margin-right: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.theme-wahl button {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--soft);
+}
+
+.theme-wahl button.aktiv {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary-soft-text);
+}
+
+/* ---------- Anmeldung ---------- */
+.auth-box {
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.auth-box label,
+.konto-datenschutz-box label,
+.schueler-suche-label {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.auth-box input:not([type="checkbox"]) {
+    width: 100%;
+    margin: 0;
+    padding: 12px;
+}
+
+.auth-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.auth-buttons button {
+    flex: 1;
+    padding: 11px 14px;
+}
+
+.auth-hinweis {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.auth-meldung {
+    min-height: 1.2em;
+    margin: 4px 0 0;
+    color: var(--ok);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.auth-meldung.meldung-fehler,
+.fehler {
+    color: var(--error);
+}
+
+.gast-box {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--border-strong);
+}
+
+.gast-knopf {
+    width: 100%;
+    padding: 11px 14px;
+    background: var(--primary-soft);
+    border-color: transparent;
+    color: var(--primary-soft-text);
+}
+
+.gast-hinweis {
+    display: none;
+    margin: 8px 0 12px;
+    padding: 12px 14px;
+    clear: both;
+    border-left: 4px solid var(--warn);
+    border-radius: var(--radius-sm);
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 14px;
+}
+
+.gast-modus .gast-hinweis {
+    display: block;
+}
+
+.gast-modus .konto-datenschutz-box,
+.gast-modus .support-box {
+    display: none;
+}
+
+/* ---------- Kassenstand (Hero-Karte) ---------- */
+.kassenstand {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 14px;
+    margin-bottom: 20px;
+    padding: 18px 20px;
+    border-radius: var(--radius);
+    background: var(--hero);
+    color: var(--on-hero);
+    box-shadow: var(--shadow-sm);
+    font-size: 14px;
+}
+
+.kassenstand .stand {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, .28);
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Schüler-Übersicht ---------- */
+.beitrags-uebersicht {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0 18px;
+}
+
+.beitrags-uebersicht > div {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 13px;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.beitrags-uebersicht > div > span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.beitrags-uebersicht strong {
+    color: var(--text);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.beitrags-uebersicht .beitrag-bezahlt {
+    color: var(--ok);
+}
+
+.beitrags-uebersicht .beitrag-offen {
+    color: var(--warn);
+}
+
+/* ---------- Eingabezeilen ---------- */
+.eintrag-form {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.eintrag-form > input:first-child {
+    flex: 1 1 150px;
+    min-width: 0;
+    margin: 0;
+    padding: 11px;
+}
+
+.eintrag-form .betrag-wrapper {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.eintrag-form > button {
+    flex: 0 0 auto;
+}
+
+.betrag-wrapper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--input);
+    padding: 0 10px;
+    margin-right: 8px;
+}
+
+.betrag-wrapper span {
+    color: var(--muted);
+    margin-right: 4px;
+}
+
+.betrag-wrapper input {
+    border: none !important;
+    background: transparent !important;
+    padding: 10px 0;
+    margin: 0;
+    width: 80px;
+}
+
+.betrag-wrapper input:focus-visible {
+    outline: none;
+}
+
+.betrag-wrapper:focus-within {
+    outline: 3px solid var(--focus);
+    border-color: var(--primary);
+}
+
+/* ---------- Mehrere Schüler / Foto ---------- */
+.mehrere-schueler-box,
+.konto-datenschutz-box,
+.support-box {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--soft);
+}
+
+.mehrere-schueler-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+}
+
+.mehrere-schueler-box summary,
+.konto-datenschutz-box summary,
+.support-box summary {
+    color: var(--heading);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.mehrere-schueler-box summary {
+    font-size: 14px;
+}
+
+.mehrere-schueler-box > p,
+.konto-datenschutz-box p,
+.support-box > p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.mehrere-schueler-box > p {
+    margin: 10px 0;
+}
+
+.mehrere-schueler-box form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.mehrere-schueler-box label {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.mehrere-schueler-box textarea {
+    width: 100%;
+    resize: vertical;
+    padding: 10px;
+    font: inherit;
+    line-height: 1.5;
+}
+
+.mehrere-schueler-box .betrag-wrapper {
+    margin: 0 0 4px;
+}
+
+.text-filtern-btn,
+.foto-auslesen-btn {
+    border-color: transparent;
+    background: var(--primary-soft);
+    color: var(--primary-soft-text);
+}
+
+.foto-auslesen-btn:disabled {
+    cursor: wait;
+}
+
+.foto-hinweis,
+.foto-meldung,
+.text-filter-meldung {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.foto-meldung,
+.text-filter-meldung {
+    min-height: 1.2em;
+    color: var(--ok);
+}
+
+.foto-meldung.meldung-fehler,
+.text-filter-meldung.meldung-fehler,
+.formular-meldung.meldung-fehler {
+    color: var(--error);
+}
+
+.formular-meldung {
+    min-height: 1.2em;
+    margin: 10px 0 0;
+    color: var(--ok);
+    font-size: 14px;
+}
+
+/* ---------- Filter & Suche ---------- */
+.schueler-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin: 16px 0 8px;
+}
+
+.filter-knopf {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.filter-anzahl {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.schueler-suche-label {
+    margin: 12px 0 5px;
+}
+
+.schueler-suche {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 11px 12px;
+}
+
+.keine-treffer {
+    margin: 10px 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* ---------- Listen ---------- */
+ul {
+    padding-left: 0;
+}
+
+li {
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+#schuelerListe,
+#ausgabenListe {
+    margin: 0;
+}
+
+#schuelerListe li,
+#ausgabenListe li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    list-style: none;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+#schuelerListe li[hidden] {
+    display: none !important;
+}
+
+#schuelerListe li > span:first-of-type,
+#ausgabenListe li > span:first-child {
+    flex: 1 1 auto;
+    min-width: 120px;
+}
+
+.bezahlt {
+    color: var(--muted);
+}
+
+#schuelerListe li.bezahlt > span:first-of-type {
+    text-decoration: line-through;
+}
+
+.bezahlt span {
+    background-color: transparent;
+}
+
+.zahlungsstatus {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.zahlungsstatus.status-bezahlt {
+    background: var(--ok-bg);
+    color: var(--ok);
+}
+
+.ausgabe-datum {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    margin-right: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    font-size: 13px;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.schueler-datum {
+    margin-left: auto;
+}
+
+.datum-input {
+    font-size: 13px;
+    padding: 4px;
+    margin-right: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    background: var(--input);
+    color: var(--chip-text);
+}
+
+.bericht-aktionen {
+    display: flex;
+    gap: 9px;
+    margin: -6px 0 16px;
+}
+
+.bericht-aktionen button,
+.bearbeiten-btn,
+.umbenennen-btn {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--soft);
+    color: var(--primary-soft-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.bearbeiten-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.umbenennen-btn {
+    margin-right: 7px;
+    white-space: nowrap;
+}
+
+/* ---------- Löschen-Button ---------- */
+.loeschen-btn {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: inline-grid;
+    place-items: center;
+    margin: 0 5px 0 0;
+    padding: 0;
+    border: 1px solid var(--danger-border);
+    border-radius: 10px;
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+.loeschen-btn:hover:not(:disabled) {
+    background: var(--danger-solid);
+    border-color: var(--danger-solid);
+    color: #fff;
+    box-shadow: 0 3px 9px rgba(190, 35, 35, .25);
+    transform: translateY(-1px);
+}
+
+.papierkorb-icon {
+    width: 19px;
+    height: 19px;
+}
+
+/* ---------- Klassenkassen-Übersicht ---------- */
+.kassen-liste {
+    list-style: none;
+    padding: 0;
+    margin-top: 28px;
+    clear: both;
+}
+
+.kassen-liste li {
+    display: flex;
+    align-items: center;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    padding: 6px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+
+.kassen-liste li:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+}
+
+.kasse-oeffnen {
+    flex: 1;
+    text-align: left;
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+    padding: 12px;
+}
+
+.kasse-oeffnen:hover:not(:disabled) {
+    background-color: var(--soft);
+    border: none;
+}
+
+.kasse-icon {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    color: var(--primary-soft-text);
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.kasse-details {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.kasse-name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kasse-untertitel {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.kasse-pfeil {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 26px;
+    line-height: 1;
+}
+
+.leer-hinweis {
+    color: var(--muted);
+}
+
+.kassen-liste li.leer-hinweis {
+    display: block;
+    border-style: dashed;
+    box-shadow: none;
+    padding: 16px;
+    text-align: center;
+}
+
+.kassen-liste li.leer-hinweis:hover {
+    transform: none;
+    border-color: var(--border);
+}
+
+.kasse-erstellen-box {
+    margin-top: 28px;
+    padding: 22px;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.kasse-erstellen-box h2 {
+    margin: 0 0 8px;
+}
+
+.kasse-erstellen-box > p {
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 0 0 18px;
+}
+
+.kasse-erstellen-box label {
+    display: block;
+    margin-bottom: 7px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.kasse-erstellen-zeile {
+    display: flex;
+    gap: 10px;
+}
+
+.kasse-erstellen-zeile input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    font-size: 15px;
+}
+
+/* ---------- Konto & Datenschutz ---------- */
+.konto-datenschutz-box {
+    clear: both;
+    margin: 22px 0;
+    padding: 14px 16px;
+}
+
+.konto-datenschutz-box .konto-vorbereitung-hinweis {
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+
+.konto-datenschutz-box hr {
+    margin: 18px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
+.wiederherstellung-code {
+    overflow-wrap: anywhere;
+    padding: 12px;
+    border: 1px solid var(--ok);
+    border-radius: 8px;
+    background: var(--ok-bg);
+    color: var(--ok) !important;
+    font-family: Consolas, "SF Mono", monospace;
+    font-size: 15px !important;
+    font-weight: 700;
+}
+
+.konto-loeschen-btn {
+    border: 1px solid var(--danger-solid);
+    background: var(--danger-solid);
+    color: #fff;
+    font-weight: 700;
+}
+
+.konto-loeschen-btn:hover:not(:disabled) {
+    background: var(--danger-solid-hover);
+    border-color: var(--danger-solid-hover);
+}
+
+.konto-loeschen-btn:disabled,
+#wiederherstellungCodeErstellenButton:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+/* ---------- Support ---------- */
+.support-box {
+    margin-top: 24px;
+    padding: 14px 16px;
+}
+
+.support-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.support-form label,
+.schuljahr-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.support-form select,
+.support-form textarea,
+.schuljahr-form input {
+    width: 100%;
+    margin: 0;
+    padding: 10px 11px;
+    font: inherit;
+}
+
+.support-form textarea {
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.support-form button {
+    align-self: flex-start;
+}
+
+.support-verlauf {
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.support-verlauf-kopf,
+.support-nachrichten-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.support-verlauf-kopf h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.support-aktualisieren {
+    padding: 7px 11px;
+    font-size: 13px;
+    background: var(--card);
+}
+
+.support-nachrichten {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.support-nachrichten > p,
+.support-ladefehler {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.support-nachrichten-karte {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card);
+}
+
+.support-nachrichten-meta {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.support-nachrichten-meta strong {
+    color: var(--heading);
+}
+
+.support-eigene-nachricht,
+.support-antwort p {
+    margin: 8px 0 0;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.support-antwort {
+    margin-top: 10px;
+    padding: 10px;
+    border-left: 3px solid var(--primary);
+    border-radius: 0 8px 8px 0;
+    background: var(--primary-soft);
+}
+
+.support-antwort > strong {
+    color: var(--primary-soft-text);
+    font-size: 13px;
+}
+
+.support-antwort time {
+    display: block;
+    margin-top: 7px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.support-antwort-offen {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* ---------- Dialog Schuljahr ---------- */
+.schuljahr-dialog {
+    width: min(440px, calc(100vw - 32px));
+    max-height: min(90vh, 680px);
+    overflow: auto;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-top: 6px solid var(--primary);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--text);
+    box-shadow: var(--shadow);
+}
+
+.schuljahr-dialog::backdrop {
+    background: var(--backdrop);
+}
+
+.schuljahr-dialog h2 {
+    margin: 0 0 10px;
+}
+
+.schuljahr-dialog > p,
+.schuljahr-form > p {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.schuljahr-aktionen,
+.schuljahr-form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    margin-top: 16px;
+}
+
+.schuljahr-dialog .versteckt {
+    display: none;
+}
+
+/* ---------- Bunt: kleine Extras ---------- */
+html[data-theme="bunt"] h1 {
+    letter-spacing: 0;
+}
+
+html[data-theme="bunt"] button {
+    border-radius: 999px;
+}
+
+html[data-theme="bunt"] .kasse-oeffnen,
+html[data-theme="bunt"] .loeschen-btn {
+    border-radius: var(--radius-sm);
+}
+
+html[data-theme="bunt"] .kassen-liste li:nth-child(4n+1) .kasse-icon {
+    background: #ffe0ec;
+    color: #d6336c;
+}
+
+html[data-theme="bunt"] .kassen-liste li:nth-child(4n+2) .kasse-icon {
+    background: #fff0c2;
+    color: #a86a00;
+}
+
+html[data-theme="bunt"] .kassen-liste li:nth-child(4n+3) .kasse-icon {
+    background: #d8f6e8;
+    color: #0b8a5c;
+}
+
+html[data-theme="bunt"] .kassen-liste li:hover {
+    transform: translateY(-3px) rotate(-.4deg);
+}
+
+/* ---------- Handy ---------- */
+@media (max-width: 480px) {
+    body {
+        min-height: 100vh;
+        margin: 0;
+        padding: 22px 16px;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    body::before {
+        border-radius: 0;
+    }
+
+    h1 {
+        font-size: 1.5rem;
+    }
+
+    .bericht-aktionen {
+        flex-wrap: wrap;
+    }
+
+    .bericht-aktionen button {
+        flex: 1 1 45%;
+    }
+
+    .eintrag-form {
+        flex-wrap: wrap;
+    }
+
+    .eintrag-form > input:first-child {
+        flex: 1 1 55%;
+    }
+
+    .eintrag-form .betrag-wrapper {
+        flex: 1 1 30%;
+    }
+
+    .eintrag-form > button {
+        flex: 1 1 100%;
+        padding: 12px;
+    }
+
+    .kasse-erstellen-box {
+        padding: 16px;
+    }
+
+    .kasse-erstellen-zeile {
+        flex-direction: column;
+    }
+
+    .beitrags-uebersicht {
+        gap: 6px;
+    }
+
+    .beitrags-uebersicht > div {
+        padding: 9px;
+    }
+
+    .beitrags-uebersicht strong {
+        font-size: 14px;
+    }
+
+    .schueler-filter {
+        gap: 5px;
+    }
+
+    .filter-knopf {
+        padding: 7px 11px;
+    }
+
+    #ausgabenListe li > span:first-child {
+        flex: 1 1 100%;
+    }
+
+    .ausgabe-datum,
+    .schueler-datum {
+        margin-left: 0;
+    }
+
+    #schuelerListe li > span:nth-of-type(1) {
+        flex: 1 1 auto;
+    }
+
+    .schuljahr-dialog {
+        padding: 18px;
+    }
+
+    .support-form button {
+        align-self: stretch;
+    }
+
+    .kassen-liste li {
+        flex-wrap: wrap;
+    }
+
+    .kasse-oeffnen {
+        flex: 1 1 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}
