@@ -214,6 +214,28 @@
         </div>
         <ul id="ausgabenListe"></ul>
 
+        <section class="neue-funktion-box" aria-labelledby="fahrtenTitel">
+            <h2 id="fahrtenTitel">🚌 Klassenfahrten</h2>
+            <p>Plane Fahrten mit eigenem Budget und erfasse dafür Einnahmen und Ausgaben.</p>
+            <form id="klassenfahrtForm" class="klassenfahrt-form">
+                <label for="fahrtName">Name der Fahrt</label>
+                <input id="fahrtName" name="name" maxlength="100" placeholder="z. B. Klassenfahrt Berlin" required>
+                <label for="fahrtBeschreibung">Beschreibung (optional)</label>
+                <input id="fahrtBeschreibung" name="beschreibung" maxlength="300" placeholder="Zeitraum oder Ziel">
+                <label for="fahrtBudget">Budget in Euro</label>
+                <input id="fahrtBudget" name="budget" type="number" min="0" step="0.01" placeholder="z. B. 500" required>
+                <button type="submit">Klassenfahrt anlegen</button>
+            </form>
+            <div id="fahrtenListe" class="fahrten-liste" aria-live="polite">Klassenfahrten werden geladen …</div>
+        </section>
+
+        <details class="neue-funktion-box">
+            <summary>🕘 Aktivitätsprotokoll</summary>
+            <p>Hier siehst du die letzten Änderungen in dieser Klassenkasse.</p>
+            <button type="button" id="aktivitaetenAktualisieren">Aktualisieren</button>
+            <ul id="aktivitaetenListe" class="aktivitaeten-liste" aria-live="polite"></ul>
+        </details>
+
         <details class="support-box">
             <summary>💬 Support & Feedback</summary>
             <p>Schreibe eine Frage, einen Fehler oder einen Verbesserungsvorschlag. Bitte keine Passwörter oder Schülernamen eingeben.</p>
