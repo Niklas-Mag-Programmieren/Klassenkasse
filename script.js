@@ -920,7 +920,7 @@ async function datenLaden() {
         alert("Fehler beim Laden der Schüler: " + schuelerFehler.message);
     } else {
         schuelerDaten.forEach(function (s) {
-            schuelerEintragErstellen(s.id, s.name, s.betrag, s.bezahlt, s.bezahlt_am);
+            schuelerEintragErstellen(s.id, s.name, s.betrag, s.bezahlt, s.bezahlt_am, s.zahlungsart);
         });
     }
 
@@ -970,7 +970,7 @@ async function schuelerHinzufuegen() {
         return;
     }
 
-    schuelerEintragErstellen(data.id, data.name, data.betrag, data.bezahlt, data.bezahlt_am);
+    schuelerEintragErstellen(data.id, data.name, data.betrag, data.bezahlt, data.bezahlt_am, data.zahlungsart);
     kassenstandAktualisieren();
 
     document.getElementById("nameInput").value = "";
@@ -1023,7 +1023,7 @@ async function mehrereSchuelerHinzufuegen() {
         }
 
         data.forEach(function (s) {
-            schuelerEintragErstellen(s.id, s.name, s.betrag, s.bezahlt, s.bezahlt_am);
+            schuelerEintragErstellen(s.id, s.name, s.betrag, s.bezahlt, s.bezahlt_am, s.zahlungsart);
         });
         kassenstandAktualisieren();
         document.getElementById("mehrereNamenInput").value = "";
@@ -1246,7 +1246,7 @@ function geldAnzeigen(wert) {
     return geldEinlesen(wert).toFixed(2).replace(".", ",");
 }
 
-function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
+function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm, zahlungsart) {
     const liste = document.getElementById("schuelerListe");
 
     const eintrag = document.createElement("li");
@@ -1257,6 +1257,7 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
     eintrag.dataset.betrag = betrag;
     eintrag.dataset.name = name;
     eintrag.dataset.bezahltAm = bezahltAm || "";
+    eintrag.dataset.zahlungsart = zahlungsart || "";
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
@@ -1268,49 +1269,75 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
     zahlungsdatum.textContent = bezahltAm ? datumAnzeigen(bezahltAm) : "";
     zahlungsdatum.setAttribute("aria-label", bezahltAm ? "Bezahlt am " + datumLang(bezahltAm) : "");
 
-    checkbox.onchange = async function () {
-        eintrag.classList.toggle("bezahlt", checkbox.checked);
-        status.textContent = checkbox.checked ? "Bezahlt" : "Offen";
-        status.classList.toggle("status-bezahlt", checkbox.checked);
+    const zahlungsartAnzeige = document.createElement("span");
+    zahlungsartAnzeige.className = "schueler-datum ausgabe-datum";
+    zahlungsartAnzeige.style.display = bezahlt && zahlungsart ? "inline-flex" : "none";
+    zahlungsartAnzeige.textContent = zahlungsart ? "💳 " + zahlungsart : "";
 
+    checkbox.onchange = async function () {
         let neuesDatum = null;
+        let neueZahlungsart = null;
+
         if (checkbox.checked) {
-            neuesDatum = prompt("An welchem Datum wurde der Beitrag gesendet? (Format: JJJJ-MM-TT)", heutigesDatum());
-            if (neuesDatum === null) {
+            const auswahl = prompt("Wie wurde der Beitrag bezahlt?\n1 = PayPal\n2 = Überweisung\n3 = Bar", "3");
+            if (auswahl === null) { checkbox.checked = false; return; }
+            const methoden = { "1": "PayPal", "2": "Überweisung", "3": "Bar" };
+            neueZahlungsart = methoden[auswahl.trim()];
+            if (!neueZahlungsart) {
+                alert("Bitte wähle 1, 2 oder 3 aus.");
                 checkbox.checked = false;
-                eintrag.classList.remove("bezahlt");
-                status.textContent = "Offen";
-                status.classList.remove("status-bezahlt");
                 return;
             }
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(neuesDatum) || Number.isNaN(Date.parse(neuesDatum + "T00:00:00"))) {
-                alert("Bitte gib ein gültiges Datum im Format JJJJ-MM-TT ein.");
+
+            const heute = heutigesDatum();
+            const heuteDeutsch = heute.split("-").reverse().join(".");
+            const datumText = prompt("An welchem Datum wurde der Beitrag bezahlt? (TT.MM.JJJJ)", heuteDeutsch);
+            if (datumText === null) { checkbox.checked = false; return; }
+            const teile = datumText.trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+            if (!teile) {
+                alert("Bitte gib das Datum im Format TT.MM.JJJJ ein, z. B. 07.12.2026.");
                 checkbox.checked = false;
-                eintrag.classList.remove("bezahlt");
-                status.textContent = "Offen";
-                status.classList.remove("status-bezahlt");
+                return;
+            }
+            neuesDatum = teile[3] + "-" + teile[2].padStart(2, "0") + "-" + teile[1].padStart(2, "0");
+            const pruefDatum = new Date(Number(teile[3]), Number(teile[2]) - 1, Number(teile[1]));
+            if (pruefDatum.getFullYear() !== Number(teile[3]) || pruefDatum.getMonth() !== Number(teile[2]) - 1 || pruefDatum.getDate() !== Number(teile[1])) {
+                alert("Bitte gib ein gültiges Datum ein.");
+                checkbox.checked = false;
                 return;
             }
         }
+
+        eintrag.classList.toggle("bezahlt", checkbox.checked);
+        status.textContent = checkbox.checked ? "Bezahlt" : "Offen";
+        status.classList.toggle("status-bezahlt", checkbox.checked);
         eintrag.dataset.bezahltAm = neuesDatum || "";
+        eintrag.dataset.zahlungsart = neueZahlungsart || "";
         if (checkbox.checked) {
             zahlungsdatum.textContent = datumAnzeigen(neuesDatum);
             zahlungsdatum.setAttribute("aria-label", "Bezahlt am " + datumLang(neuesDatum));
             zahlungsdatum.style.display = "inline-flex";
+            zahlungsartAnzeige.textContent = "💳 " + neueZahlungsart;
+            zahlungsartAnzeige.style.display = "inline-flex";
         } else {
             zahlungsdatum.style.display = "none";
+            zahlungsartAnzeige.style.display = "none";
         }
 
         const { error } = await datenbank()
             .from("schueler")
             .update({
                 bezahlt: checkbox.checked,
-                bezahlt_am: checkbox.checked ? neuesDatum : null
+                bezahlt_am: checkbox.checked ? neuesDatum : null,
+                zahlungsart: checkbox.checked ? neueZahlungsart : null
             })
             .eq("id", id);
 
         if (error) {
             alert("Fehler beim Aktualisieren: " + error.message);
+            checkbox.checked = !checkbox.checked;
+            alert("Bitte prüfe die Datenbank-Migration und lade die Seite anschließend neu.");
+            return;
         }
 
         kassenstandAktualisieren();
@@ -1359,6 +1386,7 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
     eintrag.appendChild(text);
     eintrag.appendChild(status);
     eintrag.appendChild(zahlungsdatum);
+    eintrag.appendChild(zahlungsartAnzeige);
     eintrag.appendChild(bearbeitenButton);
     eintrag.appendChild(loeschenButton);
     liste.appendChild(eintrag);
