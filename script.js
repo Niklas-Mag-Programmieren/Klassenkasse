@@ -1304,39 +1304,6 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
     status.textContent = bezahlt ? "Bezahlt" : "Offen";
     status.classList.toggle("status-bezahlt", bezahlt);
 
-    const belegBereich = document.createElement("div");
-    belegBereich.className = "beleg-bereich";
-
-    const belegInput = document.createElement("input");
-    belegInput.type = "file";
-    belegInput.accept = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
-    belegInput.className = "beleg-datei-input";
-    belegInput.setAttribute("aria-label", "Belegdatei für " + zweck + " auswählen");
-
-    const belegButton = document.createElement("button");
-    belegButton.type = "button";
-    belegButton.className = "beleg-hochladen";
-    belegButton.textContent = "📎 Beleg hochladen";
-    belegButton.onclick = function () { belegInput.click(); };
-
-    const belegStatus = document.createElement("span");
-    belegStatus.className = "beleg-status";
-    belegStatus.setAttribute("role", "status");
-
-    const belegListe = document.createElement("div");
-    belegListe.className = "beleg-liste";
-
-    belegInput.onchange = async function () {
-        const datei = belegInput.files && belegInput.files[0];
-        await belegHochladen(id, datei, belegStatus);
-        belegInput.value = "";
-    };
-
-    belegBereich.appendChild(belegButton);
-    belegBereich.appendChild(belegInput);
-    belegBereich.appendChild(belegStatus);
-    belegBereich.appendChild(belegListe);
-    belegeAnzeigen(id, belegListe);
 
     const bearbeitenButton = document.createElement("button");
     bearbeitenButton.type = "button";
@@ -1677,6 +1644,40 @@ function ausgabeEintragErstellen(id, zweck, betrag, erstelltAm) {
         month: "long",
         year: "numeric"
     }).format(datumsWert));
+
+    const belegBereich = document.createElement("div");
+    belegBereich.className = "beleg-bereich";
+
+    const belegInput = document.createElement("input");
+    belegInput.type = "file";
+    belegInput.accept = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
+    belegInput.className = "beleg-datei-input";
+    belegInput.setAttribute("aria-label", "Belegdatei für " + zweck + " auswählen");
+
+    const belegButton = document.createElement("button");
+    belegButton.type = "button";
+    belegButton.className = "beleg-hochladen";
+    belegButton.textContent = "📎 Beleg hochladen";
+    belegButton.onclick = function () { belegInput.click(); };
+
+    const belegStatus = document.createElement("span");
+    belegStatus.className = "beleg-status";
+    belegStatus.setAttribute("role", "status");
+
+    const belegListe = document.createElement("div");
+    belegListe.className = "beleg-liste";
+
+    belegInput.onchange = async function () {
+        const datei = belegInput.files && belegInput.files[0];
+        await belegHochladen(id, datei, belegStatus);
+        belegInput.value = "";
+    };
+
+    belegBereich.appendChild(belegButton);
+    belegBereich.appendChild(belegInput);
+    belegBereich.appendChild(belegStatus);
+    belegBereich.appendChild(belegListe);
+    belegeAnzeigen(id, belegListe);
 
     const bearbeitenButton = document.createElement("button");
     bearbeitenButton.type = "button";
