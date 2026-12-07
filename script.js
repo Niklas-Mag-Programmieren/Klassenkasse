@@ -1906,3 +1906,108 @@ function kassenstandAktualisieren() {
     document.getElementById("beitraegeBezahlt").textContent = einnahmen.toFixed(2).replace(".", ",");
     document.getElementById("beitraegeOffen").textContent = betragOffen.toFixed(2).replace(".", ",");
 }
+
+
+// ---------- PWA: INSTALLATION & AUTOMATISCHE UPDATES ----------
+(function () {
+    let installPromptEvent = null;
+    let waitingWorker = null;
+    let reloadAfterUpdate = false;
+
+    const installButton = document.getElementById("install-app");
+    const updateBanner = document.getElementById("pwa-update-banner");
+    const updateButton = document.getElementById("pwa-update-button");
+    const laterButton = document.getElementById("pwa-update-later");
+
+    function appIstInstalliert() {
+        return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    if (appIstInstalliert() && installButton) installButton.hidden = true;
+
+    window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        installPromptEvent = event;
+        if (installButton && !appIstInstalliert()) installButton.hidden = false;
+    });
+
+    if (installButton) {
+        installButton.addEventListener("click", async function () {
+            if (appIstInstalliert()) {
+                installButton.hidden = true;
+                return;
+            }
+            if (installPromptEvent) {
+                installPromptEvent.prompt();
+                try { await installPromptEvent.userChoice; } catch (_) {}
+                installPromptEvent = null;
+                return;
+            }
+            const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+            const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+            if (ios && isSafari) {
+                alert("So installierst du die Klassenkasse:\n\n1. Tippe unten auf das Teilen-Symbol.\n2. Wähle „Zum Home-Bildschirm“.\n3. Tippe auf „Hinzufügen“. ");
+            } else {
+                alert("Die Installation ist gerade nicht direkt verfügbar. Öffne das Browser-Menü (⋮ oder Teilen) und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.\n\nTipp: Die Installation funktioniert über HTTPS.");
+            }
+        });
+    }
+
+    window.addEventListener("appinstalled", function () {
+        installPromptEvent = null;
+        if (installButton) installButton.hidden = true;
+    });
+
+    function updateHinweis(worker) {
+        waitingWorker = worker;
+        if (updateBanner) updateBanner.hidden = false;
+    }
+
+    if (updateButton) {
+        updateButton.addEventListener("click", function () {
+            if (!waitingWorker) return;
+            updateButton.disabled = true;
+            waitingWorker.postMessage({ type: "SKIP_WAITING" });
+        });
+    }
+    if (laterButton) {
+        laterButton.addEventListener("click", function () {
+            if (updateBanner) updateBanner.hidden = true;
+        });
+    }
+
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (!hadController || reloadAfterUpdate) return;
+            reloadAfterUpdate = true;
+            location.reload();
+        });
+
+        window.addEventListener("load", async function () {
+            try {
+                const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+                if (registration.waiting && navigator.serviceWorker.controller) updateHinweis(registration.waiting);
+
+                registration.addEventListener("updatefound", function () {
+                    const worker = registration.installing;
+                    if (!worker) return;
+                    worker.addEventListener("statechange", function () {
+                        if (worker.state === "installed" && navigator.serviceWorker.controller) updateHinweis(worker);
+                    });
+                });
+
+                document.addEventListener("visibilitychange", function () {
+                    if (!document.hidden) registration.update().catch(function () {});
+                });
+                window.addEventListener("focus", function () {
+                    registration.update().catch(function () {});
+                });
+                // Zusätzlich regelmäßig nach neuen Versionen suchen.
+                window.setInterval(function () { registration.update().catch(function () {}); }, 60 * 60 * 1000);
+            } catch (error) {
+                console.warn("PWA-Service-Worker konnte nicht registriert werden:", error);
+            }
+        });
+    }
+})();

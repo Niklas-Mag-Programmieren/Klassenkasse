@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Klassenkasse</title>
     <meta name="theme-color" content="#1d4ed8">
+    <meta name="description" content="Klassenkasse – Beiträge und Ausgaben einfach verwalten.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Klassenkasse">
     <script>
         // Gespeichertes Design sofort setzen, damit nichts flackert
         (function () {
@@ -23,6 +30,14 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="pwa-aktionen" aria-label="App-Funktionen">
+        <button type="button" id="install-app" class="pwa-install-button" aria-label="Klassenkasse installieren" title="App installieren">⬇ <span>App installieren</span></button>
+    </div>
+    <div id="pwa-update-banner" class="pwa-update-banner" hidden role="status" aria-live="polite">
+        <span>✨ Ein Update für die Klassenkasse ist verfügbar.</span>
+        <button type="button" id="pwa-update-button">Jetzt aktualisieren</button>
+        <button type="button" id="pwa-update-later" class="pwa-update-later" aria-label="Später">✕</button>
+    </div>
 
     <!-- DESIGN AUSWÄHLEN -->
     <div class="theme-wahl" role="group" aria-label="Design auswählen">

@@ -1374,3 +1374,69 @@ html[data-theme="bunt"] .kassen-liste li:hover {
     max-width: 100%;
     overflow-wrap: anywhere;
 }
+
+
+/* ---------- PWA: Installieren & Updates ---------- */
+.pwa-aktionen {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 10000;
+}
+.pwa-install-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 0;
+    border-radius: 999px;
+    padding: 10px 15px;
+    color: #fff;
+    background: #1d4ed8;
+    box-shadow: 0 5px 18px rgba(29, 78, 216, .22);
+    font-weight: 700;
+    cursor: pointer;
+}
+.pwa-install-button[hidden] { display: none; }
+.pwa-install-button:hover { filter: brightness(1.08); }
+.pwa-update-banner {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: min(94vw, 680px);
+    padding: 13px 15px;
+    border: 1px solid rgba(29, 78, 216, .2);
+    border-radius: 14px;
+    color: #172554;
+    background: #fff;
+    box-shadow: 0 10px 35px rgba(15, 23, 42, .2);
+    font-weight: 600;
+}
+.pwa-update-banner[hidden] { display: none; }
+.pwa-update-banner button {
+    border: 0;
+    border-radius: 9px;
+    padding: 9px 13px;
+    color: #fff;
+    background: #1d4ed8;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pwa-update-banner button:disabled { opacity: .6; cursor: wait; }
+.pwa-update-banner .pwa-update-later {
+    padding: 7px 9px;
+    color: #334155;
+    background: #eef2f7;
+}
+@media (max-width: 600px) {
+    .pwa-aktionen { top: 9px; right: 9px; }
+    .pwa-install-button { padding: 9px 11px; font-size: .88rem; }
+    .pwa-update-banner { bottom: 10px; font-size: .9rem; }
+}
