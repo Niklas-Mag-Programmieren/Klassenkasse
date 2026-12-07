@@ -661,6 +661,8 @@ function designVorbereiten() {
 
 window.onload = function () {
     designVorbereiten();
+    const ausgabeDatumFeld = document.getElementById("ausgabeDatumInput");
+    if (ausgabeDatumFeld && !ausgabeDatumFeld.value) ausgabeDatumFeld.value = heutigesDatum();
     document.getElementById("passwortVergessenButton").addEventListener("click", function () {
         document.getElementById("wiederherstellungEmailInput").value = document.getElementById("emailInput").value.trim();
         authMeldungSetzen("passwortResetMeldung", "", false);
@@ -932,7 +934,7 @@ async function datenLaden() {
         alert("Fehler beim Laden der Ausgaben: " + ausgabenFehler.message);
     } else {
         ausgabenDaten.forEach(function (a) {
-            ausgabeEintragErstellen(a.id, a.zweck, a.betrag, a.created_at);
+            ausgabeEintragErstellen(a.id, a.zweck, a.betrag, a.datum || (a.created_at ? String(a.created_at).slice(0, 10) : heutigesDatum()), a.zahlungsart || "Bar");
         });
     }
 
@@ -1271,7 +1273,25 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
         status.textContent = checkbox.checked ? "Bezahlt" : "Offen";
         status.classList.toggle("status-bezahlt", checkbox.checked);
 
-        const neuesDatum = checkbox.checked ? heutigesDatum() : null;
+        let neuesDatum = null;
+        if (checkbox.checked) {
+            neuesDatum = prompt("An welchem Datum wurde der Beitrag gesendet? (Format: JJJJ-MM-TT)", heutigesDatum());
+            if (neuesDatum === null) {
+                checkbox.checked = false;
+                eintrag.classList.remove("bezahlt");
+                status.textContent = "Offen";
+                status.classList.remove("status-bezahlt");
+                return;
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(neuesDatum) || Number.isNaN(Date.parse(neuesDatum + "T00:00:00"))) {
+                alert("Bitte gib ein gültiges Datum im Format JJJJ-MM-TT ein.");
+                checkbox.checked = false;
+                eintrag.classList.remove("bezahlt");
+                status.textContent = "Offen";
+                status.classList.remove("status-bezahlt");
+                return;
+            }
+        }
         eintrag.dataset.bezahltAm = neuesDatum || "";
         if (checkbox.checked) {
             zahlungsdatum.textContent = datumAnzeigen(neuesDatum);
@@ -1303,7 +1323,6 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
     status.className = "zahlungsstatus";
     status.textContent = bezahlt ? "Bezahlt" : "Offen";
     status.classList.toggle("status-bezahlt", bezahlt);
-
 
     const bearbeitenButton = document.createElement("button");
     bearbeitenButton.type = "button";
@@ -1416,183 +1435,20 @@ function schuelerFilterAnwenden() {
     }
 }
 
-
-// ---------- BELEGE (Cloud für Konten, IndexedDB für Gäste) ----------
-
-const BELEG_BUCKET = "klassenkasse-belege";
-const BELEG_MAX_BYTES = 3 * 1024 * 1024;
-const BELEG_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-
-function belegDatenbankOeffnen() {
-    return new Promise(function (resolve, reject) {
-        const request = indexedDB.open("klassenkasse_belege_v1", 1);
-        request.onupgradeneeded = function () {
-            const db = request.result;
-            if (!db.objectStoreNames.contains("belege")) {
-                db.createObjectStore("belege", { keyPath: "id" });
-            }
-        };
-        request.onsuccess = function () { resolve(request.result); };
-        request.onerror = function () { reject(request.error || new Error("Lokaler Belegspeicher konnte nicht geöffnet werden.")); };
-    });
-}
-
-async function lokalenBelegSpeichern(beleg) {
-    const db = await belegDatenbankOeffnen();
-    return new Promise(function (resolve, reject) {
-        const tx = db.transaction("belege", "readwrite");
-        tx.objectStore("belege").put(beleg);
-        tx.oncomplete = function () { db.close(); resolve(); };
-        tx.onerror = function () { db.close(); reject(tx.error || new Error("Beleg konnte lokal nicht gespeichert werden.")); };
-        tx.onabort = function () { db.close(); reject(tx.error || new Error("Belegspeicherung abgebrochen.")); };
-    });
-}
-
-async function lokaleBelegeFuerAusgabe(ausgabeId) {
-    const db = await belegDatenbankOeffnen();
-    return new Promise(function (resolve, reject) {
-        const tx = db.transaction("belege", "readonly");
-        const request = tx.objectStore("belege").getAll();
-        request.onsuccess = function () {
-            db.close();
-            resolve(request.result.filter(function (b) { return b.ausgabe_id === ausgabeId; }));
-        };
-        request.onerror = function () { db.close(); reject(request.error); };
-    });
-}
-
-async function lokalenBelegLoeschen(belegId) {
-    const db = await belegDatenbankOeffnen();
-    return new Promise(function (resolve, reject) {
-        const tx = db.transaction("belege", "readwrite");
-        tx.objectStore("belege").delete(belegId);
-        tx.oncomplete = function () { db.close(); resolve(); };
-        tx.onerror = function () { db.close(); reject(tx.error); };
-    });
-}
-
-function dateinameSicher(dateiname) {
-    return String(dateiname || "beleg").replace(/[^\w.\-äöüÄÖÜß]/g, "_").slice(0, 120);
-}
-
-async function belegDateiOeffnen(beleg) {
-    if (gastModus) {
-        const url = URL.createObjectURL(beleg.datei);
-        const fenster = window.open(url, "_blank", "noopener");
-        if (!fenster) {
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = beleg.dateiname;
-            link.click();
-        }
-        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-        return;
-    }
-    const { data, error } = await supabaseClient.storage.from(BELEG_BUCKET)
-        .createSignedUrl(beleg.storage_pfad, 60);
-    if (error || !data || !data.signedUrl) {
-        alert("Der Beleg konnte nicht geöffnet werden: " + (error ? error.message : "Kein Link erhalten."));
-        return;
-    }
-    window.open(data.signedUrl, "_blank", "noopener");
-}
-
-async function belegeAnzeigen(ausgabeId, container) {
-    try {
-        let belege = [];
-        if (gastModus) {
-            belege = await lokaleBelegeFuerAusgabe(ausgabeId);
-        } else {
-            const { data, error } = await supabaseClient.from("belege")
-                .select("id, dateiname, mime_type, groesse, storage_pfad, created_at")
-                .eq("ausgabe_id", ausgabeId)
-                .eq("kasse_id", aktuelleKasseId)
-                .order("created_at", { ascending: true });
-            if (error) throw error;
-            belege = data || [];
-        }
-
-        container.innerHTML = "";
-        belege.forEach(function (beleg) {
-            const zeile = document.createElement("div");
-            zeile.className = "beleg-zeile";
-            const oeffnen = document.createElement("button");
-            oeffnen.type = "button";
-            oeffnen.className = "beleg-oeffnen";
-            oeffnen.textContent = "📎 " + beleg.dateiname;
-            oeffnen.onclick = function () { belegDateiOeffnen(beleg); };
-            zeile.appendChild(oeffnen);
-            container.appendChild(zeile);
-        });
-    } catch (fehler) {
-        console.error("Belege konnten nicht geladen werden:", fehler);
-        container.textContent = "Belege konnten nicht geladen werden.";
-    }
-}
-
-async function belegHochladen(ausgabeId, datei, statusElement) {
-    if (!datei) return;
-    if (!BELEG_MIME_TYPES.includes(datei.type)) {
-        alert("Erlaubt sind PDF, JPG, PNG und WEBP.");
-        return;
-    }
-    if (datei.size <= 0 || datei.size > BELEG_MAX_BYTES) {
-        alert("Die Datei muss kleiner als 3 MB sein.");
-        return;
-    }
-
-    statusElement.textContent = "Beleg wird hochgeladen …";
-    try {
-        if (gastModus) {
-            const beleg = {
-                id: lokaleId(),
-                ausgabe_id: ausgabeId,
-                kasse_id: aktuelleKasseId,
-                dateiname: datei.name,
-                mime_type: datei.type,
-                groesse: datei.size,
-                datei: datei,
-                created_at: new Date().toISOString()
-            };
-            await lokalenBelegSpeichern(beleg);
-        } else {
-            const pfad = aktuelleUserId + "/" + aktuelleKasseId + "/" + ausgabeId + "/" +
-                lokaleId() + "_" + dateinameSicher(datei.name);
-            const { error: uploadFehler } = await supabaseClient.storage.from(BELEG_BUCKET)
-                .upload(pfad, datei, { contentType: datei.type, upsert: false });
-            if (uploadFehler) throw uploadFehler;
-
-            const { error: datenFehler } = await supabaseClient.from("belege").insert({
-                user_id: aktuelleUserId,
-                kasse_id: aktuelleKasseId,
-                ausgabe_id: ausgabeId,
-                dateiname: datei.name,
-                mime_type: datei.type,
-                groesse: datei.size,
-                storage_pfad: pfad
-            });
-            if (datenFehler) {
-                await supabaseClient.storage.from(BELEG_BUCKET).remove([pfad]);
-                throw datenFehler;
-            }
-        }
-        statusElement.textContent = "Beleg gespeichert.";
-        await belegeAnzeigen(ausgabeId, statusElement.parentElement.querySelector(".beleg-liste"));
-    } catch (fehler) {
-        console.error("Beleg-Upload fehlgeschlagen:", fehler);
-        statusElement.textContent = "Upload fehlgeschlagen.";
-        alert("Der Beleg konnte nicht gespeichert werden: " + (fehler.message || "Unbekannter Fehler"));
-    }
-}
-
 // ---------- AUSGABEN ----------
 
 async function ausgabeHinzufuegen() {
-    const zweck = document.getElementById("zweckInput").value;
+    const zweck = document.getElementById("zweckInput").value.trim();
     const betrag = document.getElementById("ausgabeBetragInput").value;
+    const zahlungsart = document.getElementById("ausgabeZahlungsartInput").value;
+    const datum = document.getElementById("ausgabeDatumInput").value || heutigesDatum();
 
     if (zweck === "" || betrag === "") {
         alert("Bitte Zweck und Betrag ausfüllen!");
+        return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
+        alert("Bitte wähle ein gültiges Zahlungsdatum aus.");
         return;
     }
 
@@ -1602,89 +1458,63 @@ async function ausgabeHinzufuegen() {
             user_id: aktuelleUserId,
             kasse_id: aktuelleKasseId,
             zweck: zweck,
-            betrag: betrag
+            betrag: betrag,
+            datum: datum,
+            zahlungsart: zahlungsart
         })
         .select()
         .single();
 
     if (error) {
-        alert("Fehler beim Speichern: " + error.message);
+        alert("Fehler beim Speichern: " + error.message + "\nFalls die neuen Felder noch fehlen, führe zuerst die SQL-Datei aus.");
         return;
     }
 
-    ausgabeEintragErstellen(data.id, data.zweck, data.betrag, data.created_at);
+    ausgabeEintragErstellen(data.id, data.zweck, data.betrag, data.datum || datum, data.zahlungsart || zahlungsart);
     kassenstandAktualisieren();
 
     document.getElementById("zweckInput").value = "";
     document.getElementById("ausgabeBetragInput").value = "";
+    document.getElementById("ausgabeDatumInput").value = heutigesDatum();
 }
 
-function ausgabeEintragErstellen(id, zweck, betrag, erstelltAm) {
+function ausgabeEintragErstellen(id, zweck, betrag, zahlungsDatum, zahlungsart) {
     const liste = document.getElementById("ausgabenListe");
 
     const eintrag = document.createElement("li");
     eintrag.dataset.id = id;
     eintrag.dataset.betrag = betrag;
     eintrag.dataset.zweck = zweck;
-    eintrag.dataset.datum = erstelltAm ? String(erstelltAm).slice(0, 10) : heutigesDatum();
+    eintrag.dataset.datum = zahlungsDatum ? String(zahlungsDatum).slice(0, 10) : heutigesDatum();
+    eintrag.dataset.zahlungsart = zahlungsart || "Bar";
 
     const text = document.createElement("span");
     text.textContent = zweck + " – " + geldAnzeigen(betrag) + " €";
 
     const datum = document.createElement("span");
     datum.className = "ausgabe-datum";
-    const datumsWert = erstelltAm ? new Date(erstelltAm) : new Date();
+    const datumsWert = datumAlsDate(eintrag.dataset.datum);
     datum.textContent = "📅 " + new Intl.DateTimeFormat("de-DE", {
         day: "2-digit",
         month: "short",
         year: "numeric"
     }).format(datumsWert);
-    datum.setAttribute("aria-label", "Erfasst am " + new Intl.DateTimeFormat("de-DE", {
+    datum.setAttribute("aria-label", "Bezahlt am " + new Intl.DateTimeFormat("de-DE", {
         day: "2-digit",
         month: "long",
         year: "numeric"
     }).format(datumsWert));
 
-    const belegBereich = document.createElement("div");
-    belegBereich.className = "beleg-bereich";
-
-    const belegInput = document.createElement("input");
-    belegInput.type = "file";
-    belegInput.accept = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
-    belegInput.className = "beleg-datei-input";
-    belegInput.setAttribute("aria-label", "Belegdatei für " + zweck + " auswählen");
-
-    const belegButton = document.createElement("button");
-    belegButton.type = "button";
-    belegButton.className = "beleg-hochladen";
-    belegButton.textContent = "📎 Beleg hochladen";
-    belegButton.onclick = function () { belegInput.click(); };
-
-    const belegStatus = document.createElement("span");
-    belegStatus.className = "beleg-status";
-    belegStatus.setAttribute("role", "status");
-
-    const belegListe = document.createElement("div");
-    belegListe.className = "beleg-liste";
-
-    belegInput.onchange = async function () {
-        const datei = belegInput.files && belegInput.files[0];
-        await belegHochladen(id, datei, belegStatus);
-        belegInput.value = "";
-    };
-
-    belegBereich.appendChild(belegButton);
-    belegBereich.appendChild(belegInput);
-    belegBereich.appendChild(belegStatus);
-    belegBereich.appendChild(belegListe);
-    belegeAnzeigen(id, belegListe);
+    const zahlungsartAnzeige = document.createElement("span");
+    zahlungsartAnzeige.className = "ausgabe-datum";
+    zahlungsartAnzeige.textContent = "💳 " + eintrag.dataset.zahlungsart;
 
     const bearbeitenButton = document.createElement("button");
     bearbeitenButton.type = "button";
     bearbeitenButton.className = "bearbeiten-btn";
     bearbeitenButton.textContent = "Bearbeiten";
     bearbeitenButton.onclick = function () {
-        ausgabeBearbeiten(eintrag, text);
+        ausgabeBearbeiten(eintrag, text, datum, zahlungsartAnzeige);
     };
 
     const loeschenButton = document.createElement("button");
@@ -1705,49 +1535,41 @@ function ausgabeEintragErstellen(id, zweck, betrag, erstelltAm) {
             return;
         }
 
-        if (gastModus) {
-            try {
-                const zugehoerigeBelege = await lokaleBelegeFuerAusgabe(id);
-                for (const beleg of zugehoerigeBelege) {
-                    await lokalenBelegLoeschen(beleg.id);
-                }
-            } catch (fehler) {
-                console.error("Lokale Belege konnten nicht vollständig entfernt werden:", fehler);
-            }
-        }
-
         eintrag.remove();
         kassenstandAktualisieren();
     };
 
     eintrag.appendChild(text);
     eintrag.appendChild(datum);
-    eintrag.appendChild(belegBereich);
+    eintrag.appendChild(zahlungsartAnzeige);
     eintrag.appendChild(bearbeitenButton);
     eintrag.appendChild(loeschenButton);
     liste.appendChild(eintrag);
 }
 
-async function ausgabeBearbeiten(eintrag, textElement) {
+async function ausgabeBearbeiten(eintrag, textElement, datumElement, zahlungsartElement) {
     const neuerZweck = prompt("Wofür war die Ausgabe?", eintrag.dataset.zweck);
     if (neuerZweck === null) return;
     const bereinigterZweck = neuerZweck.trim();
-    if (!bereinigterZweck) {
-        alert("Der Zweck darf nicht leer sein.");
-        return;
-    }
+    if (!bereinigterZweck) return alert("Der Zweck darf nicht leer sein.");
 
     const neuerBetragText = prompt("Betrag in Euro:", String(eintrag.dataset.betrag).replace(".", ","));
     if (neuerBetragText === null) return;
     const neuerBetrag = geldEinlesen(neuerBetragText);
-    if (!Number.isFinite(neuerBetrag) || neuerBetrag < 0) {
-        alert("Bitte gib einen gültigen Betrag ein.");
-        return;
-    }
+    if (!Number.isFinite(neuerBetrag) || neuerBetrag < 0) return alert("Bitte gib einen gültigen Betrag ein.");
+
+    const neuesDatum = prompt("Datum der Zahlung (JJJJ-MM-TT):", eintrag.dataset.datum);
+    if (neuesDatum === null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(neuesDatum)) return alert("Bitte gib ein gültiges Datum im Format JJJJ-MM-TT ein.");
+
+    const neueZahlungsart = prompt("Zahlungsart (PayPal, Überweisung oder Bar):", eintrag.dataset.zahlungsart);
+    if (neueZahlungsart === null) return;
+    const erlaubteArten = ["PayPal", "Überweisung", "Bar"];
+    if (!erlaubteArten.includes(neueZahlungsart)) return alert("Bitte wähle PayPal, Überweisung oder Bar.");
 
     const { error } = await datenbank()
         .from("ausgaben")
-        .update({ zweck: bereinigterZweck, betrag: neuerBetrag })
+        .update({ zweck: bereinigterZweck, betrag: neuerBetrag, datum: neuesDatum, zahlungsart: neueZahlungsart })
         .eq("id", eintrag.dataset.id);
 
     if (error) {
@@ -1758,7 +1580,11 @@ async function ausgabeBearbeiten(eintrag, textElement) {
 
     eintrag.dataset.zweck = bereinigterZweck;
     eintrag.dataset.betrag = String(neuerBetrag);
+    eintrag.dataset.datum = neuesDatum;
+    eintrag.dataset.zahlungsart = neueZahlungsart;
     textElement.textContent = bereinigterZweck + " – " + geldAnzeigen(neuerBetrag) + " €";
+    datumElement.textContent = "📅 " + datumAnzeigen(neuesDatum).replace("📅 ", "");
+    zahlungsartElement.textContent = "💳 " + neueZahlungsart;
     eintrag.querySelector(".loeschen-btn").setAttribute("aria-label", bereinigterZweck + " löschen");
     kassenstandAktualisieren();
 }
@@ -1776,7 +1602,8 @@ function berichtDatenErstellen() {
         return {
             zweck: eintrag.dataset.zweck,
             betrag: geldEinlesen(eintrag.dataset.betrag),
-            datum: eintrag.dataset.datum || ""
+            datum: eintrag.dataset.datum || "",
+            zahlungsart: eintrag.dataset.zahlungsart || "Bar"
         };
     });
     const einnahmen = schueler.filter(function (s) { return s.bezahlt; })
@@ -1813,14 +1640,14 @@ function berichtHerunterladen() {
         ["Ausgegeben", geldAnzeigen(bericht.ausgabenSumme) + " €"],
         ["Kassenstand", geldAnzeigen(bericht.kassenstand) + " €"],
         [],
-        ["Art", "Name oder Zweck", "Betrag (€)", "Status", "Datum"]
+        ["Art", "Name oder Zweck", "Betrag (€)", "Status", "Datum", "Zahlungsart"]
     ];
 
     bericht.schueler.forEach(function (s) {
-        zeilen.push(["Beitrag", s.name, geldAnzeigen(s.betrag), s.bezahlt ? "Bezahlt" : "Offen", datumFuerBericht(s.datum)]);
+        zeilen.push(["Beitrag", s.name, geldAnzeigen(s.betrag), s.bezahlt ? "Bezahlt" : "Offen", datumFuerBericht(s.datum), "—"]);
     });
     bericht.ausgaben.forEach(function (a) {
-        zeilen.push(["Ausgabe", a.zweck, geldAnzeigen(a.betrag), "", datumFuerBericht(a.datum)]);
+        zeilen.push(["Ausgabe", a.zweck, geldAnzeigen(a.betrag), "", datumFuerBericht(a.datum), a.zahlungsart]);
     });
 
     const csv = "\uFEFF" + zeilen.map(function (zeile) {
@@ -1852,11 +1679,11 @@ function berichtDrucken() {
 
     const schuelerZeilen = bericht.schueler.map(function (s) {
         return "<tr><td>Beitrag</td><td>" + htmlSicher(s.name) + "</td><td>" + geldAnzeigen(s.betrag) + " €</td><td>" +
-            (s.bezahlt ? "Bezahlt" : "Offen") + "</td><td>" + htmlSicher(datumFuerBericht(s.datum)) + "</td></tr>";
+            (s.bezahlt ? "Bezahlt" : "Offen") + "</td><td>" + htmlSicher(datumFuerBericht(s.datum)) + "</td><td>—</td></tr>";
     }).join("");
     const ausgabenZeilen = bericht.ausgaben.map(function (a) {
         return "<tr><td>Ausgabe</td><td>" + htmlSicher(a.zweck) + "</td><td>" + geldAnzeigen(a.betrag) + " €</td><td>—</td><td>" +
-            htmlSicher(datumFuerBericht(a.datum)) + "</td></tr>";
+            htmlSicher(datumFuerBericht(a.datum)) + "</td><td>" + htmlSicher(a.zahlungsart || "Bar") + "</td></tr>";
     }).join("");
 
     druckFenster.document.open();
@@ -1869,7 +1696,7 @@ function berichtDrucken() {
         "<div>Beiträge gesamt<br><strong>" + geldAnzeigen(bericht.beitragGesamt) + " €</strong></div><div>Eingenommen<br><strong>" +
         geldAnzeigen(bericht.einnahmen) + " €</strong></div><div>Ausgegeben<br><strong>" + geldAnzeigen(bericht.ausgabenSumme) +
         " €</strong></div><div>Kassenstand<br><strong>" + geldAnzeigen(bericht.kassenstand) + " €</strong></div></div>" +
-        "<table><thead><tr><th>Art</th><th>Name oder Zweck</th><th>Betrag</th><th>Status</th><th>Datum</th></tr></thead><tbody>" +
+        "<table><thead><tr><th>Art</th><th>Name oder Zweck</th><th>Betrag</th><th>Status</th><th>Datum</th><th>Zahlungsart</th></tr></thead><tbody>" +
         schuelerZeilen + ausgabenZeilen + "</tbody></table></body></html>");
     druckFenster.document.close();
     druckFenster.focus();
@@ -1906,108 +1733,3 @@ function kassenstandAktualisieren() {
     document.getElementById("beitraegeBezahlt").textContent = einnahmen.toFixed(2).replace(".", ",");
     document.getElementById("beitraegeOffen").textContent = betragOffen.toFixed(2).replace(".", ",");
 }
-
-
-// ---------- PWA: INSTALLATION & AUTOMATISCHE UPDATES ----------
-(function () {
-    let installPromptEvent = null;
-    let waitingWorker = null;
-    let reloadAfterUpdate = false;
-
-    const installButton = document.getElementById("install-app");
-    const updateBanner = document.getElementById("pwa-update-banner");
-    const updateButton = document.getElementById("pwa-update-button");
-    const laterButton = document.getElementById("pwa-update-later");
-
-    function appIstInstalliert() {
-        return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-    }
-
-    if (appIstInstalliert() && installButton) installButton.hidden = true;
-
-    window.addEventListener("beforeinstallprompt", function (event) {
-        event.preventDefault();
-        installPromptEvent = event;
-        if (installButton && !appIstInstalliert()) installButton.hidden = false;
-    });
-
-    if (installButton) {
-        installButton.addEventListener("click", async function () {
-            if (appIstInstalliert()) {
-                installButton.hidden = true;
-                return;
-            }
-            if (installPromptEvent) {
-                installPromptEvent.prompt();
-                try { await installPromptEvent.userChoice; } catch (_) {}
-                installPromptEvent = null;
-                return;
-            }
-            const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-            const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-            if (ios && isSafari) {
-                alert("So installierst du die Klassenkasse:\n\n1. Tippe unten auf das Teilen-Symbol.\n2. Wähle „Zum Home-Bildschirm“.\n3. Tippe auf „Hinzufügen“. ");
-            } else {
-                alert("Die Installation ist gerade nicht direkt verfügbar. Öffne das Browser-Menü (⋮ oder Teilen) und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.\n\nTipp: Die Installation funktioniert über HTTPS.");
-            }
-        });
-    }
-
-    window.addEventListener("appinstalled", function () {
-        installPromptEvent = null;
-        if (installButton) installButton.hidden = true;
-    });
-
-    function updateHinweis(worker) {
-        waitingWorker = worker;
-        if (updateBanner) updateBanner.hidden = false;
-    }
-
-    if (updateButton) {
-        updateButton.addEventListener("click", function () {
-            if (!waitingWorker) return;
-            updateButton.disabled = true;
-            waitingWorker.postMessage({ type: "SKIP_WAITING" });
-        });
-    }
-    if (laterButton) {
-        laterButton.addEventListener("click", function () {
-            if (updateBanner) updateBanner.hidden = true;
-        });
-    }
-
-    if ("serviceWorker" in navigator && location.protocol === "https:") {
-        const hadController = !!navigator.serviceWorker.controller;
-        navigator.serviceWorker.addEventListener("controllerchange", function () {
-            if (!hadController || reloadAfterUpdate) return;
-            reloadAfterUpdate = true;
-            location.reload();
-        });
-
-        window.addEventListener("load", async function () {
-            try {
-                const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
-                if (registration.waiting && navigator.serviceWorker.controller) updateHinweis(registration.waiting);
-
-                registration.addEventListener("updatefound", function () {
-                    const worker = registration.installing;
-                    if (!worker) return;
-                    worker.addEventListener("statechange", function () {
-                        if (worker.state === "installed" && navigator.serviceWorker.controller) updateHinweis(worker);
-                    });
-                });
-
-                document.addEventListener("visibilitychange", function () {
-                    if (!document.hidden) registration.update().catch(function () {});
-                });
-                window.addEventListener("focus", function () {
-                    registration.update().catch(function () {});
-                });
-                // Zusätzlich regelmäßig nach neuen Versionen suchen.
-                window.setInterval(function () { registration.update().catch(function () {}); }, 60 * 60 * 1000);
-            } catch (error) {
-                console.warn("PWA-Service-Worker konnte nicht registriert werden:", error);
-            }
-        });
-    }
-})();
