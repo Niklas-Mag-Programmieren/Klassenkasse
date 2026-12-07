@@ -1345,42 +1345,32 @@ html[data-theme="bunt"] .kassen-liste li:hover {
 }
 
 
-/* ---------- Belege, Klassenfahrten & Aktivitätsprotokoll ---------- */
-.neue-funktion-box {
-    margin: 20px 0;
-    padding: 15px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--soft);
+/* Beleg-Upload */
+.beleg-bereich {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 8px 0 2px;
 }
-.neue-funktion-box > p { color: var(--muted); font-size: 13px; }
-.klassenfahrt-form { display: grid; gap: 7px; margin: 12px 0 18px; }
-.klassenfahrt-form label { font-size: 13px; font-weight: 600; color: var(--muted); }
-.klassenfahrt-form input { width: 100%; margin: 0; padding: 10px; }
-.klassenfahrt-form button { justify-self: start; background: var(--primary); color: var(--on-primary); border: 0; }
-.fahrt-karte { margin: 12px 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); }
-.fahrt-karte h3 { margin: 0 0 5px; }
-.fahrt-karte p { margin: 6px 0; font-size: 13px; color: var(--muted); }
-.fahrt-budget { font-weight: 700; color: var(--text) !important; }
-.fahrt-buchungen ul { margin: 8px 0; padding-left: 18px; }
-.fahrt-buchungen li { padding: 5px 0; font-size: 13px; }
-.fahrt-buchung-form { display: grid; grid-template-columns: 1fr 1.5fr 1fr auto; gap: 6px; margin: 10px 0; }
-.fahrt-buchung-form input, .fahrt-buchung-form select { min-width: 0; width: 100%; margin: 0; padding: 8px; }
-.fahrt-buchung-form button { padding: 7px 9px; }
-.fahrt-loeschen, .beleg-loeschen { color: var(--danger); border-color: var(--danger-border); padding: 5px 9px; font-size: 12px; }
-.fahrt-buchungen > p { font-weight: 700; }
-.beleg-bereich { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 0 2px 28px; }
-.beleg-button { padding: 5px 10px; font-size: 12px; color: var(--primary-soft-text); background: var(--primary-soft); border-color: transparent; }
-.beleg-liste { display: flex; flex-wrap: wrap; gap: 7px; }
-.beleg-zeile { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
-.beleg-zeile a { overflow-wrap: anywhere; }
-.beleg-loeschen { padding: 2px 5px; }
-.aktivitaeten-liste { list-style: none; padding: 0; }
-.aktivitaeten-liste li { display: grid; gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--border); }
-.aktivitaeten-liste li strong { font-size: 13px; }
-.aktivitaeten-liste li span, .aktivitaeten-liste li time { color: var(--muted); font-size: 12px; }
-@media (max-width: 520px) {
-    .fahrt-buchung-form { grid-template-columns: 1fr 1fr; }
-    .fahrt-buchung-form input[name="titel"] { grid-column: 1 / -1; }
-    .beleg-bereich { padding-left: 0; }
+.beleg-datei-input { display: none; }
+.beleg-hochladen, .beleg-oeffnen {
+    font-size: .9rem;
+    padding: 7px 10px;
+}
+.beleg-status {
+    font-size: .82rem;
+    opacity: .8;
+}
+.beleg-liste {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+}
+.beleg-zeile { display: inline-flex; }
+.beleg-oeffnen {
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }

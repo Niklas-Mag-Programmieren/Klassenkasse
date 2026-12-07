@@ -37,13 +37,10 @@ function datenbank() {
 }
 
 function lokaleDatenLesen() {
-    const leer = { kassen: [], schueler: [], ausgaben: [], fahrten: [], fahrt_buchungen: [], aktivitaeten: [], belege: [] };
+    const leer = { kassen: [], schueler: [], ausgaben: [] };
     try {
         const daten = JSON.parse(localStorage.getItem(LOKAL_SCHLUESSEL));
         if (daten && Array.isArray(daten.kassen) && Array.isArray(daten.schueler) && Array.isArray(daten.ausgaben)) {
-            ["fahrten", "fahrt_buchungen", "aktivitaeten", "belege"].forEach(function (tabelle) {
-                if (!Array.isArray(daten[tabelle])) daten[tabelle] = [];
-            });
             return daten;
         }
     } catch (fehler) {
@@ -134,9 +131,6 @@ LokaleAbfrage.prototype.ausfuehren = function () {
                 const ids = geloescht.map(function (k) { return k.id; });
                 daten.schueler = daten.schueler.filter(function (z) { return ids.indexOf(z.kasse_id) === -1; });
                 daten.ausgaben = daten.ausgaben.filter(function (z) { return ids.indexOf(z.kasse_id) === -1; });
-                ["fahrten", "fahrt_buchungen", "aktivitaeten", "belege"].forEach(function (tabelle) {
-                    daten[tabelle] = (daten[tabelle] || []).filter(function (z) { return ids.indexOf(z.kasse_id) === -1; });
-                });
             }
             lokaleDatenSchreiben(daten);
             ergebnis = geloescht;
@@ -191,227 +185,6 @@ function gastModusBeenden() {
     try { localStorage.removeItem(GAST_SCHLUESSEL); } catch (fehler) { /* ignorieren */ }
     sessionStorage.removeItem("aktuelleKlassenkasseId");
     location.reload();
-}
-
-// ---------- NEUE FUNKTIONEN: AKTIVITÄTEN, BELEGE & KLASSENFAHRTEN ----------
-const BELEG_BUCKET = "klassenkasse-belege";
-const MAX_BELEG_GROESSE = 3 * 1024 * 1024;
-
-function datumZeitAnzeigen(wert) {
-    const datum = new Date(wert || Date.now());
-    return new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(datum);
-}
-
-async function aktivitaetProtokollieren(aktion, details) {
-    if (!aktuelleKasseId || !aktuelleUserId) return;
-    const { error } = await datenbank().from("aktivitaeten").insert({
-        user_id: aktuelleUserId, kasse_id: aktuelleKasseId,
-        aktion: String(aktion).slice(0, 80), details: String(details || "").slice(0, 500)
-    });
-    if (error) console.warn("Aktivität konnte nicht protokolliert werden:", error.message);
-    if (document.getElementById("aktivitaetenListe")) await aktivitaetenLaden();
-}
-
-async function aktivitaetenLaden() {
-    const liste = document.getElementById("aktivitaetenListe");
-    if (!liste || !aktuelleKasseId) return;
-    liste.replaceChildren();
-    const { data, error } = await datenbank().from("aktivitaeten").select("*")
-        .eq("kasse_id", aktuelleKasseId).order("created_at", { ascending: false });
-    if (error) { liste.textContent = "Das Aktivitätsprotokoll konnte nicht geladen werden."; console.error(error); return; }
-    if (!data || !data.length) { liste.textContent = "Noch keine Aktivitäten vorhanden."; return; }
-    data.slice(0, 100).forEach(function (eintrag) {
-        const li = document.createElement("li");
-        const titel = document.createElement("strong"); titel.textContent = eintrag.aktion || "Änderung";
-        const details = document.createElement("span"); details.textContent = eintrag.details || "";
-        const zeit = document.createElement("time"); zeit.dateTime = eintrag.created_at || ""; zeit.textContent = datumZeitAnzeigen(eintrag.created_at);
-        li.append(titel, details, zeit); liste.appendChild(li);
-    });
-}
-
-function lokaleBelegDatenbankOeffnen() {
-    return new Promise(function (resolve, reject) {
-        const request = indexedDB.open("klassenkasse_belege_v1", 1);
-        request.onupgradeneeded = function () {
-            if (!request.result.objectStoreNames.contains("dateien")) request.result.createObjectStore("dateien", { keyPath: "id" });
-        };
-        request.onsuccess = function () { resolve(request.result); };
-        request.onerror = function () { reject(request.error || new Error("Lokaler Dateispeicher nicht verfügbar.")); };
-    });
-}
-
-async function lokaleBelegDateiSpeichern(datei) {
-    const db = await lokaleBelegDatenbankOeffnen();
-    const id = lokaleId();
-    await new Promise(function (resolve, reject) {
-        const tx = db.transaction("dateien", "readwrite");
-        tx.objectStore("dateien").put({ id: id, datei: datei, name: datei.name, type: datei.type });
-        tx.oncomplete = resolve; tx.onerror = function () { reject(tx.error); };
-    });
-    db.close();
-    return id;
-}
-
-async function lokaleBelegDateiLaden(id) {
-    const db = await lokaleBelegDatenbankOeffnen();
-    const datei = await new Promise(function (resolve, reject) {
-        const request = db.transaction("dateien", "readonly").objectStore("dateien").get(id);
-        request.onsuccess = function () { resolve(request.result && request.result.datei); };
-        request.onerror = function () { reject(request.error); };
-    });
-    db.close();
-    return datei || null;
-}
-
-async function lokaleBelegDateiLoeschen(id) {
-    if (!id) return;
-    const db = await lokaleBelegDatenbankOeffnen();
-    await new Promise(function (resolve, reject) {
-        const tx = db.transaction("dateien", "readwrite");
-        tx.objectStore("dateien").delete(id);
-        tx.oncomplete = resolve; tx.onerror = function () { reject(tx.error); };
-    });
-    db.close();
-}
-
-async function belegDateiWaehlen(ausgabeId, zweck, input) {
-    const datei = input.files && input.files[0];
-    if (!datei) return;
-    input.value = "";
-    const erlaubt = datei.type === "application/pdf" || ["image/jpeg", "image/png", "image/webp"].includes(datei.type);
-    if (!erlaubt) { alert("Bitte wähle ein PDF, JPG, PNG oder WebP-Bild aus."); return; }
-    if (datei.size > MAX_BELEG_GROESSE) { alert("Der Beleg darf höchstens 3 MB groß sein."); return; }
-    const button = input.parentElement.querySelector("button");
-    if (button) { button.disabled = true; button.textContent = "Wird gespeichert …"; }
-    try {
-        let speicherPfad = null, lokaleDateiId = null;
-        if (gastModus) {
-            lokaleDateiId = await lokaleBelegDateiSpeichern(datei);
-        } else {
-            const endung = (datei.name.split(".").pop() || "datei").toLowerCase().replace(/[^a-z0-9]/g, "");
-            speicherPfad = aktuelleUserId + "/" + aktuelleKasseId + "/" + ausgabeId + "/" + crypto.randomUUID() + "." + endung;
-            const { error: uploadFehler } = await supabaseClient.storage.from(BELEG_BUCKET).upload(speicherPfad, datei, { contentType: datei.type, upsert: false });
-            if (uploadFehler) throw uploadFehler;
-        }
-        const { data, error } = await datenbank().from("belege").insert({
-            user_id: aktuelleUserId, kasse_id: aktuelleKasseId, ausgabe_id: ausgabeId,
-            dateiname: datei.name, mime_type: datei.type, groesse: datei.size,
-            storage_pfad: speicherPfad, lokal_datei_id: lokaleDateiId
-        }).select().single();
-        if (error) {
-            if (speicherPfad) await supabaseClient.storage.from(BELEG_BUCKET).remove([speicherPfad]);
-            if (lokaleDateiId) await lokaleBelegDateiLoeschen(lokaleDateiId);
-            throw error;
-        }
-        await aktivitaetProtokollieren("Beleg hinzugefügt", datei.name + " zu „" + zweck + "“");
-        await belegeFuerAusgabeLaden(ausgabeId, input.parentElement.querySelector(".beleg-liste"));
-    } catch (fehler) {
-        console.error("Beleg konnte nicht gespeichert werden:", fehler);
-        alert("Der Beleg konnte nicht gespeichert werden. Prüfe, ob du das SQL-Setup ausgeführt hast und der Dateityp unterstützt wird.\n\n" + (fehler.message || ""));
-    } finally {
-        if (button) { button.disabled = false; button.textContent = "＋ Beleg"; }
-    }
-}
-
-async function belegeFuerAusgabeLaden(ausgabeId, host) {
-    if (!host) return;
-    host.replaceChildren();
-    const { data, error } = await datenbank().from("belege").select("*").eq("ausgabe_id", ausgabeId).order("created_at", { ascending: true });
-    if (error) { host.textContent = "Belege konnten nicht geladen werden."; console.error(error); return; }
-    (data || []).forEach(function (beleg) {
-        const zeile = document.createElement("div"); zeile.className = "beleg-zeile";
-        const link = document.createElement("a"); link.textContent = "📎 " + beleg.dateiname; link.target = "_blank"; link.rel = "noopener";
-        if (gastModus) {
-            link.href = "#";
-            link.onclick = async function (event) {
-                event.preventDefault();
-                try {
-                    const datei = await lokaleBelegDateiLaden(beleg.lokal_datei_id);
-                    if (!datei) { alert("Die lokale Belegdatei wurde nicht gefunden."); return; }
-                    const url = URL.createObjectURL(datei);
-                    window.open(url, "_blank", "noopener");
-                    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-                } catch (fehler) { alert("Der lokale Beleg kann nicht geöffnet werden."); }
-            };
-        } else {
-            // Bucket ist privat: kurzlebigen Download-Link erstellen.
-            link.href = "#";
-            link.onclick = async function (event) {
-                event.preventDefault();
-                const { data: signed, error: signedError } = await supabaseClient.storage.from(BELEG_BUCKET).createSignedUrl(beleg.storage_pfad, 60);
-                if (signedError) { alert("Beleg kann gerade nicht geöffnet werden."); return; }
-                window.open(signed.signedUrl, "_blank", "noopener");
-            };
-        }
-        const loeschen = document.createElement("button"); loeschen.type = "button"; loeschen.className = "beleg-loeschen"; loeschen.textContent = "Entfernen";
-        loeschen.onclick = async function () {
-            if (!confirm("Beleg „" + beleg.dateiname + "“ wirklich entfernen?")) return;
-            if (!gastModus && beleg.storage_pfad) {
-                const { error: storageError } = await supabaseClient.storage.from(BELEG_BUCKET).remove([beleg.storage_pfad]);
-                if (storageError) { alert("Datei konnte nicht aus dem Speicher entfernt werden."); return; }
-            }
-            if (gastModus && beleg.lokal_datei_id) await lokaleBelegDateiLoeschen(beleg.lokal_datei_id);
-            const { error: deleteError } = await datenbank().from("belege").delete().eq("id", beleg.id);
-            if (deleteError) { alert("Beleg konnte nicht entfernt werden."); return; }
-            await aktivitaetProtokollieren("Beleg entfernt", beleg.dateiname);
-            await belegeFuerAusgabeLaden(ausgabeId, host);
-        };
-        zeile.append(link, loeschen); host.appendChild(zeile);
-    });
-    if (!data || !data.length) host.textContent = "Noch keine Belege angehängt.";
-}
-
-async function klassenfahrtenLaden() {
-    const host = document.getElementById("fahrtenListe");
-    if (!host || !aktuelleKasseId) return;
-    host.replaceChildren();
-    const { data, error } = await datenbank().from("fahrten").select("*").eq("kasse_id", aktuelleKasseId).order("created_at", { ascending: false });
-    if (error) { host.textContent = "Klassenfahrten konnten nicht geladen werden."; console.error(error); return; }
-    if (!data || !data.length) { host.textContent = "Noch keine Klassenfahrten angelegt."; return; }
-    for (const fahrt of data) {
-        const karte = document.createElement("article"); karte.className = "fahrt-karte";
-        const titel = document.createElement("h3"); titel.textContent = fahrt.name;
-        const beschreibung = document.createElement("p"); beschreibung.textContent = fahrt.beschreibung || "";
-        const budget = document.createElement("p"); budget.className = "fahrt-budget"; budget.textContent = "Budget: " + geldAnzeigen(fahrt.budget) + " €";
-        const buchungenHost = document.createElement("div"); buchungenHost.className = "fahrt-buchungen";
-        const buchungen = await datenbank().from("fahrt_buchungen").select("*").eq("fahrt_id", fahrt.id).order("created_at", { ascending: true });
-        let einnahmen = 0, ausgaben = 0;
-        (buchungen.data || []).forEach(function (b) { if (b.typ === "einnahme") einnahmen += Number(b.betrag); else ausgaben += Number(b.betrag); });
-        const restbudget = Number(fahrt.budget) - ausgaben;
-        const summen = document.createElement("p"); summen.textContent = "Einnahmen: " + geldAnzeigen(einnahmen) + " € · Ausgaben: " + geldAnzeigen(ausgaben) + " € · Übriges Budget: " + geldAnzeigen(restbudget) + " €";
-        const buchungsListe = document.createElement("ul");
-        (buchungen.data || []).forEach(function (b) { const li = document.createElement("li"); li.textContent = (b.typ === "einnahme" ? "+ " : "− ") + b.titel + " · " + geldAnzeigen(b.betrag) + " €"; buchungsListe.appendChild(li); });
-        const form = document.createElement("form"); form.className = "fahrt-buchung-form";
-        form.innerHTML = '<select name="typ" aria-label="Art"><option value="einnahme">Einnahme</option><option value="ausgabe">Ausgabe</option></select><input name="titel" maxlength="100" placeholder="Beschreibung" required><input name="betrag" type="number" min="0.01" step="0.01" placeholder="Betrag €" required><button type="submit">Buchen</button>';
-        form.onsubmit = async function (event) {
-            event.preventDefault(); const fd = new FormData(form); const betrag = Number(fd.get("betrag")); const titelText = String(fd.get("titel")).trim();
-            if (!titelText || !Number.isFinite(betrag) || betrag <= 0) return;
-            const { error: buchungsFehler } = await datenbank().from("fahrt_buchungen").insert({ user_id: aktuelleUserId, kasse_id: aktuelleKasseId, fahrt_id: fahrt.id, typ: fd.get("typ"), titel: titelText, betrag: betrag });
-            if (buchungsFehler) { alert("Buchung konnte nicht gespeichert werden."); console.error(buchungsFehler); return; }
-            await aktivitaetProtokollieren("Klassenfahrt gebucht", fahrt.name + ": " + titelText + " (" + geldAnzeigen(betrag) + " €)");
-            await klassenfahrtenLaden();
-        };
-        const loeschen = document.createElement("button"); loeschen.type = "button"; loeschen.className = "fahrt-loeschen"; loeschen.textContent = "Fahrt löschen";
-        loeschen.onclick = async function () {
-            if (!confirm("Klassenfahrt „" + fahrt.name + "“ und alle zugehörigen Buchungen löschen?")) return;
-            const { error: e1 } = await datenbank().from("fahrt_buchungen").delete().eq("fahrt_id", fahrt.id);
-            if (e1) { alert("Buchungen konnten nicht gelöscht werden."); return; }
-            const { error: e2 } = await datenbank().from("fahrten").delete().eq("id", fahrt.id);
-            if (e2) { alert("Fahrt konnte nicht gelöscht werden."); return; }
-            await aktivitaetProtokollieren("Klassenfahrt gelöscht", fahrt.name); await klassenfahrtenLaden();
-        };
-        buchungenHost.append(buchungsListe, form, summen, loeschen);
-        karte.append(titel, beschreibung, budget, buchungenHost); host.appendChild(karte);
-    }
-}
-
-async function klassenfahrtErstellen(event) {
-    event.preventDefault(); const form = event.currentTarget; const fd = new FormData(form);
-    const name = String(fd.get("name") || "").trim(); const budget = Number(fd.get("budget"));
-    if (!name || !Number.isFinite(budget) || budget < 0) { alert("Bitte Name und gültiges Budget eingeben."); return; }
-    const { error } = await datenbank().from("fahrten").insert({ user_id: aktuelleUserId, kasse_id: aktuelleKasseId, name: name, beschreibung: String(fd.get("beschreibung") || "").trim(), budget: budget });
-    if (error) { alert("Klassenfahrt konnte nicht angelegt werden. Prüfe das SQL-Setup."); console.error(error); return; }
-    form.reset(); await aktivitaetProtokollieren("Klassenfahrt erstellt", name); await klassenfahrtenLaden();
 }
 
 const supportKategorien = {
@@ -940,8 +713,6 @@ window.onload = function () {
     });
     document.getElementById("berichtHerunterladenButton").addEventListener("click", berichtHerunterladen);
     document.getElementById("berichtDruckenButton").addEventListener("click", berichtDrucken);
-    document.getElementById("klassenfahrtForm").addEventListener("submit", klassenfahrtErstellen);
-    document.getElementById("aktivitaetenAktualisieren").addEventListener("click", aktivitaetenLaden);
     document.querySelectorAll(".filter-knopf").forEach(function (button) {
         button.addEventListener("click", function () {
             aktuellerSchuelerFilter = button.dataset.filter;
@@ -1121,7 +892,6 @@ async function kasseOeffnen(id, name) {
     aktuellerSchuelerFilter = "alle";
     bereichZeigen("appBereich");
     await datenLaden();
-    await Promise.all([klassenfahrtenLaden(), aktivitaetenLaden()]);
 }
 
 async function zurueckZurUebersicht() {
@@ -1203,7 +973,6 @@ async function schuelerHinzufuegen() {
 
     document.getElementById("nameInput").value = "";
     document.getElementById("betragInput").value = "";
-    await aktivitaetProtokollieren("Schüler hinzugefügt", data.name + " · " + geldAnzeigen(data.betrag) + " €");
 }
 
 async function mehrereSchuelerHinzufuegen() {
@@ -1258,7 +1027,6 @@ async function mehrereSchuelerHinzufuegen() {
         document.getElementById("mehrereNamenInput").value = "";
         document.getElementById("mehrereBetragInput").value = "";
         meldung.textContent = namen.length + (namen.length === 1 ? " Schüler wurde" : " Schüler wurden") + " hinzugefügt.";
-        await aktivitaetProtokollieren("Schüler hinzugefügt", namen.length + " Schüler auf einmal");
     } finally {
         button.disabled = false;
         button.textContent = "Alle hinzufügen";
@@ -1525,7 +1293,6 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
             alert("Fehler beim Aktualisieren: " + error.message);
         }
 
-        await aktivitaetProtokollieren(checkbox.checked ? "Beitrag bezahlt" : "Zahlung zurückgesetzt", eintrag.dataset.name);
         kassenstandAktualisieren();
     };
 
@@ -1536,6 +1303,40 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
     status.className = "zahlungsstatus";
     status.textContent = bezahlt ? "Bezahlt" : "Offen";
     status.classList.toggle("status-bezahlt", bezahlt);
+
+    const belegBereich = document.createElement("div");
+    belegBereich.className = "beleg-bereich";
+
+    const belegInput = document.createElement("input");
+    belegInput.type = "file";
+    belegInput.accept = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
+    belegInput.className = "beleg-datei-input";
+    belegInput.setAttribute("aria-label", "Belegdatei für " + zweck + " auswählen");
+
+    const belegButton = document.createElement("button");
+    belegButton.type = "button";
+    belegButton.className = "beleg-hochladen";
+    belegButton.textContent = "📎 Beleg hochladen";
+    belegButton.onclick = function () { belegInput.click(); };
+
+    const belegStatus = document.createElement("span");
+    belegStatus.className = "beleg-status";
+    belegStatus.setAttribute("role", "status");
+
+    const belegListe = document.createElement("div");
+    belegListe.className = "beleg-liste";
+
+    belegInput.onchange = async function () {
+        const datei = belegInput.files && belegInput.files[0];
+        await belegHochladen(id, datei, belegStatus);
+        belegInput.value = "";
+    };
+
+    belegBereich.appendChild(belegButton);
+    belegBereich.appendChild(belegInput);
+    belegBereich.appendChild(belegStatus);
+    belegBereich.appendChild(belegListe);
+    belegeAnzeigen(id, belegListe);
 
     const bearbeitenButton = document.createElement("button");
     bearbeitenButton.type = "button";
@@ -1564,7 +1365,6 @@ function schuelerEintragErstellen(id, name, betrag, bezahlt, bezahltAm) {
         }
 
         eintrag.remove();
-        await aktivitaetProtokollieren("Schülerbeitrag gelöscht", eintrag.dataset.name);
         schuelerFilterAnwenden();
         kassenstandAktualisieren();
     };
@@ -1611,7 +1411,6 @@ async function schuelerBearbeiten(eintrag, textElement) {
     eintrag.dataset.betrag = String(neuerBetrag);
     textElement.textContent = " " + bereinigterName + " – " + geldAnzeigen(neuerBetrag) + " €";
     eintrag.querySelector(".loeschen-btn").setAttribute("aria-label", "Schülerbeitrag von " + bereinigterName + " löschen");
-    await aktivitaetProtokollieren("Schülerbeitrag bearbeitet", bereinigterName);
     schuelerFilterAnwenden();
     kassenstandAktualisieren();
 }
@@ -1650,6 +1449,175 @@ function schuelerFilterAnwenden() {
     }
 }
 
+
+// ---------- BELEGE (Cloud für Konten, IndexedDB für Gäste) ----------
+
+const BELEG_BUCKET = "klassenkasse-belege";
+const BELEG_MAX_BYTES = 3 * 1024 * 1024;
+const BELEG_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
+function belegDatenbankOeffnen() {
+    return new Promise(function (resolve, reject) {
+        const request = indexedDB.open("klassenkasse_belege_v1", 1);
+        request.onupgradeneeded = function () {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("belege")) {
+                db.createObjectStore("belege", { keyPath: "id" });
+            }
+        };
+        request.onsuccess = function () { resolve(request.result); };
+        request.onerror = function () { reject(request.error || new Error("Lokaler Belegspeicher konnte nicht geöffnet werden.")); };
+    });
+}
+
+async function lokalenBelegSpeichern(beleg) {
+    const db = await belegDatenbankOeffnen();
+    return new Promise(function (resolve, reject) {
+        const tx = db.transaction("belege", "readwrite");
+        tx.objectStore("belege").put(beleg);
+        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.onerror = function () { db.close(); reject(tx.error || new Error("Beleg konnte lokal nicht gespeichert werden.")); };
+        tx.onabort = function () { db.close(); reject(tx.error || new Error("Belegspeicherung abgebrochen.")); };
+    });
+}
+
+async function lokaleBelegeFuerAusgabe(ausgabeId) {
+    const db = await belegDatenbankOeffnen();
+    return new Promise(function (resolve, reject) {
+        const tx = db.transaction("belege", "readonly");
+        const request = tx.objectStore("belege").getAll();
+        request.onsuccess = function () {
+            db.close();
+            resolve(request.result.filter(function (b) { return b.ausgabe_id === ausgabeId; }));
+        };
+        request.onerror = function () { db.close(); reject(request.error); };
+    });
+}
+
+async function lokalenBelegLoeschen(belegId) {
+    const db = await belegDatenbankOeffnen();
+    return new Promise(function (resolve, reject) {
+        const tx = db.transaction("belege", "readwrite");
+        tx.objectStore("belege").delete(belegId);
+        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.onerror = function () { db.close(); reject(tx.error); };
+    });
+}
+
+function dateinameSicher(dateiname) {
+    return String(dateiname || "beleg").replace(/[^\w.\-äöüÄÖÜß]/g, "_").slice(0, 120);
+}
+
+async function belegDateiOeffnen(beleg) {
+    if (gastModus) {
+        const url = URL.createObjectURL(beleg.datei);
+        const fenster = window.open(url, "_blank", "noopener");
+        if (!fenster) {
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = beleg.dateiname;
+            link.click();
+        }
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        return;
+    }
+    const { data, error } = await supabaseClient.storage.from(BELEG_BUCKET)
+        .createSignedUrl(beleg.storage_pfad, 60);
+    if (error || !data || !data.signedUrl) {
+        alert("Der Beleg konnte nicht geöffnet werden: " + (error ? error.message : "Kein Link erhalten."));
+        return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener");
+}
+
+async function belegeAnzeigen(ausgabeId, container) {
+    try {
+        let belege = [];
+        if (gastModus) {
+            belege = await lokaleBelegeFuerAusgabe(ausgabeId);
+        } else {
+            const { data, error } = await supabaseClient.from("belege")
+                .select("id, dateiname, mime_type, groesse, storage_pfad, created_at")
+                .eq("ausgabe_id", ausgabeId)
+                .eq("kasse_id", aktuelleKasseId)
+                .order("created_at", { ascending: true });
+            if (error) throw error;
+            belege = data || [];
+        }
+
+        container.innerHTML = "";
+        belege.forEach(function (beleg) {
+            const zeile = document.createElement("div");
+            zeile.className = "beleg-zeile";
+            const oeffnen = document.createElement("button");
+            oeffnen.type = "button";
+            oeffnen.className = "beleg-oeffnen";
+            oeffnen.textContent = "📎 " + beleg.dateiname;
+            oeffnen.onclick = function () { belegDateiOeffnen(beleg); };
+            zeile.appendChild(oeffnen);
+            container.appendChild(zeile);
+        });
+    } catch (fehler) {
+        console.error("Belege konnten nicht geladen werden:", fehler);
+        container.textContent = "Belege konnten nicht geladen werden.";
+    }
+}
+
+async function belegHochladen(ausgabeId, datei, statusElement) {
+    if (!datei) return;
+    if (!BELEG_MIME_TYPES.includes(datei.type)) {
+        alert("Erlaubt sind PDF, JPG, PNG und WEBP.");
+        return;
+    }
+    if (datei.size <= 0 || datei.size > BELEG_MAX_BYTES) {
+        alert("Die Datei muss kleiner als 3 MB sein.");
+        return;
+    }
+
+    statusElement.textContent = "Beleg wird hochgeladen …";
+    try {
+        if (gastModus) {
+            const beleg = {
+                id: lokaleId(),
+                ausgabe_id: ausgabeId,
+                kasse_id: aktuelleKasseId,
+                dateiname: datei.name,
+                mime_type: datei.type,
+                groesse: datei.size,
+                datei: datei,
+                created_at: new Date().toISOString()
+            };
+            await lokalenBelegSpeichern(beleg);
+        } else {
+            const pfad = aktuelleUserId + "/" + aktuelleKasseId + "/" + ausgabeId + "/" +
+                lokaleId() + "_" + dateinameSicher(datei.name);
+            const { error: uploadFehler } = await supabaseClient.storage.from(BELEG_BUCKET)
+                .upload(pfad, datei, { contentType: datei.type, upsert: false });
+            if (uploadFehler) throw uploadFehler;
+
+            const { error: datenFehler } = await supabaseClient.from("belege").insert({
+                user_id: aktuelleUserId,
+                kasse_id: aktuelleKasseId,
+                ausgabe_id: ausgabeId,
+                dateiname: datei.name,
+                mime_type: datei.type,
+                groesse: datei.size,
+                storage_pfad: pfad
+            });
+            if (datenFehler) {
+                await supabaseClient.storage.from(BELEG_BUCKET).remove([pfad]);
+                throw datenFehler;
+            }
+        }
+        statusElement.textContent = "Beleg gespeichert.";
+        await belegeAnzeigen(ausgabeId, statusElement.parentElement.querySelector(".beleg-liste"));
+    } catch (fehler) {
+        console.error("Beleg-Upload fehlgeschlagen:", fehler);
+        statusElement.textContent = "Upload fehlgeschlagen.";
+        alert("Der Beleg konnte nicht gespeichert werden: " + (fehler.message || "Unbekannter Fehler"));
+    }
+}
+
 // ---------- AUSGABEN ----------
 
 async function ausgabeHinzufuegen() {
@@ -1682,7 +1650,6 @@ async function ausgabeHinzufuegen() {
 
     document.getElementById("zweckInput").value = "";
     document.getElementById("ausgabeBetragInput").value = "";
-    await aktivitaetProtokollieren("Ausgabe hinzugefügt", zweck + " · " + geldAnzeigen(betrag) + " €");
 }
 
 function ausgabeEintragErstellen(id, zweck, betrag, erstelltAm) {
@@ -1727,13 +1694,6 @@ function ausgabeEintragErstellen(id, zweck, betrag, erstelltAm) {
     loeschenButton.onclick = async function () {
         if (!confirm("Die Ausgabe „" + eintrag.dataset.zweck + "“ wirklich löschen?")) return;
 
-        if (gastModus) {
-            const { data: vorhandeneBelege } = await datenbank().from("belege").select("*").eq("ausgabe_id", id);
-            for (const beleg of (vorhandeneBelege || [])) {
-                if (beleg.lokal_datei_id) await lokaleBelegDateiLoeschen(beleg.lokal_datei_id);
-            }
-            await datenbank().from("belege").delete().eq("ausgabe_id", id);
-        }
         const { error } = await datenbank()
             .from("ausgaben")
             .delete()
@@ -1744,25 +1704,27 @@ function ausgabeEintragErstellen(id, zweck, betrag, erstelltAm) {
             return;
         }
 
+        if (gastModus) {
+            try {
+                const zugehoerigeBelege = await lokaleBelegeFuerAusgabe(id);
+                for (const beleg of zugehoerigeBelege) {
+                    await lokalenBelegLoeschen(beleg.id);
+                }
+            } catch (fehler) {
+                console.error("Lokale Belege konnten nicht vollständig entfernt werden:", fehler);
+            }
+        }
+
         eintrag.remove();
-        await aktivitaetProtokollieren("Ausgabe gelöscht", eintrag.dataset.zweck);
         kassenstandAktualisieren();
     };
 
-    const belegBereich = document.createElement("div"); belegBereich.className = "beleg-bereich";
-    const belegInput = document.createElement("input"); belegInput.type = "file"; belegInput.accept = "application/pdf,image/jpeg,image/png,image/webp"; belegInput.hidden = true;
-    const belegButton = document.createElement("button"); belegButton.type = "button"; belegButton.textContent = "＋ Beleg"; belegButton.className = "beleg-button";
-    belegButton.onclick = function () { belegInput.click(); };
-    belegInput.onchange = function () { belegDateiWaehlen(id, zweck, belegInput); };
-    const belegListe = document.createElement("div"); belegListe.className = "beleg-liste";
-    belegBereich.append(belegInput, belegButton, belegListe);
     eintrag.appendChild(text);
     eintrag.appendChild(datum);
+    eintrag.appendChild(belegBereich);
     eintrag.appendChild(bearbeitenButton);
     eintrag.appendChild(loeschenButton);
-    eintrag.appendChild(belegBereich);
     liste.appendChild(eintrag);
-    belegeFuerAusgabeLaden(id, belegListe);
 }
 
 async function ausgabeBearbeiten(eintrag, textElement) {
@@ -1797,7 +1759,6 @@ async function ausgabeBearbeiten(eintrag, textElement) {
     eintrag.dataset.betrag = String(neuerBetrag);
     textElement.textContent = bereinigterZweck + " – " + geldAnzeigen(neuerBetrag) + " €";
     eintrag.querySelector(".loeschen-btn").setAttribute("aria-label", bereinigterZweck + " löschen");
-    await aktivitaetProtokollieren("Ausgabe bearbeitet", bereinigterZweck);
     kassenstandAktualisieren();
 }
 
