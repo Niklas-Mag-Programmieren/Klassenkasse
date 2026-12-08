@@ -1465,6 +1465,174 @@ function schuelerFilterAnwenden() {
 
 // ---------- AUSGABEN ----------
 
+// ---------- BELEGE (Cloud für Konten, IndexedDB für Gäste) ----------
+
+const BELEG_BUCKET = "klassenkasse-belege";
+const BELEG_MAX_BYTES = 3 * 1024 * 1024;
+const BELEG_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
+function belegDatenbankOeffnen() {
+    return new Promise(function (resolve, reject) {
+        const request = indexedDB.open("klassenkasse_belege_v1", 1);
+        request.onupgradeneeded = function () {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("belege")) {
+                db.createObjectStore("belege", { keyPath: "id" });
+            }
+        };
+        request.onsuccess = function () { resolve(request.result); };
+        request.onerror = function () { reject(request.error || new Error("Lokaler Belegspeicher konnte nicht geöffnet werden.")); };
+    });
+}
+
+async function lokalenBelegSpeichern(beleg) {
+    const db = await belegDatenbankOeffnen();
+    return new Promise(function (resolve, reject) {
+        const tx = db.transaction("belege", "readwrite");
+        tx.objectStore("belege").put(beleg);
+        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.onerror = function () { db.close(); reject(tx.error || new Error("Beleg konnte lokal nicht gespeichert werden.")); };
+        tx.onabort = function () { db.close(); reject(tx.error || new Error("Belegspeicherung abgebrochen.")); };
+    });
+}
+
+async function lokaleBelegeFuerAusgabe(ausgabeId) {
+    const db = await belegDatenbankOeffnen();
+    return new Promise(function (resolve, reject) {
+        const tx = db.transaction("belege", "readonly");
+        const request = tx.objectStore("belege").getAll();
+        request.onsuccess = function () {
+            db.close();
+            resolve(request.result.filter(function (b) { return b.ausgabe_id === ausgabeId; }));
+        };
+        request.onerror = function () { db.close(); reject(request.error); };
+    });
+}
+
+async function lokalenBelegLoeschen(belegId) {
+    const db = await belegDatenbankOeffnen();
+    return new Promise(function (resolve, reject) {
+        const tx = db.transaction("belege", "readwrite");
+        tx.objectStore("belege").delete(belegId);
+        tx.oncomplete = function () { db.close(); resolve(); };
+        tx.onerror = function () { db.close(); reject(tx.error); };
+    });
+}
+
+function dateinameSicher(dateiname) {
+    return String(dateiname || "beleg").replace(/[^\w.\-äöüÄÖÜß]/g, "_").slice(0, 120);
+}
+
+async function belegDateiOeffnen(beleg) {
+    if (gastModus) {
+        const url = URL.createObjectURL(beleg.datei);
+        const fenster = window.open(url, "_blank", "noopener");
+        if (!fenster) {
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = beleg.dateiname;
+            link.click();
+        }
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        return;
+    }
+    const { data, error } = await supabaseClient.storage.from(BELEG_BUCKET)
+        .createSignedUrl(beleg.storage_pfad, 60);
+    if (error || !data || !data.signedUrl) {
+        alert("Der Beleg konnte nicht geöffnet werden: " + (error ? error.message : "Kein Link erhalten."));
+        return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener");
+}
+
+async function belegeAnzeigen(ausgabeId, container) {
+    try {
+        let belege = [];
+        if (gastModus) {
+            belege = await lokaleBelegeFuerAusgabe(ausgabeId);
+        } else {
+            const { data, error } = await supabaseClient.from("belege")
+                .select("id, dateiname, mime_type, groesse, storage_pfad, created_at")
+                .eq("ausgabe_id", ausgabeId)
+                .eq("kasse_id", aktuelleKasseId)
+                .order("created_at", { ascending: true });
+            if (error) throw error;
+            belege = data || [];
+        }
+
+        container.innerHTML = "";
+        belege.forEach(function (beleg) {
+            const zeile = document.createElement("div");
+            zeile.className = "beleg-zeile";
+            const oeffnen = document.createElement("button");
+            oeffnen.type = "button";
+            oeffnen.className = "beleg-oeffnen";
+            oeffnen.textContent = "📎 " + beleg.dateiname;
+            oeffnen.onclick = function () { belegDateiOeffnen(beleg); };
+            zeile.appendChild(oeffnen);
+            container.appendChild(zeile);
+        });
+    } catch (fehler) {
+        console.error("Belege konnten nicht geladen werden:", fehler);
+        container.textContent = "Belege konnten nicht geladen werden.";
+    }
+}
+
+async function belegHochladen(ausgabeId, datei, statusElement) {
+    if (!datei) return;
+    if (!BELEG_MIME_TYPES.includes(datei.type)) {
+        alert("Erlaubt sind PDF, JPG, PNG und WEBP.");
+        return;
+    }
+    if (datei.size <= 0 || datei.size > BELEG_MAX_BYTES) {
+        alert("Die Datei muss kleiner als 3 MB sein.");
+        return;
+    }
+
+    statusElement.textContent = "Beleg wird hochgeladen …";
+    try {
+        if (gastModus) {
+            const beleg = {
+                id: lokaleId(),
+                ausgabe_id: ausgabeId,
+                kasse_id: aktuelleKasseId,
+                dateiname: datei.name,
+                mime_type: datei.type,
+                groesse: datei.size,
+                datei: datei,
+                created_at: new Date().toISOString()
+            };
+            await lokalenBelegSpeichern(beleg);
+        } else {
+            const pfad = aktuelleUserId + "/" + aktuelleKasseId + "/" + ausgabeId + "/" +
+                lokaleId() + "_" + dateinameSicher(datei.name);
+            const { error: uploadFehler } = await supabaseClient.storage.from(BELEG_BUCKET)
+                .upload(pfad, datei, { contentType: datei.type, upsert: false });
+            if (uploadFehler) throw uploadFehler;
+
+            const { error: datenFehler } = await supabaseClient.from("belege").insert({
+                user_id: aktuelleUserId,
+                kasse_id: aktuelleKasseId,
+                ausgabe_id: ausgabeId,
+                dateiname: datei.name,
+                mime_type: datei.type,
+                groesse: datei.size,
+                storage_pfad: pfad
+            });
+            if (datenFehler) {
+                await supabaseClient.storage.from(BELEG_BUCKET).remove([pfad]);
+                throw datenFehler;
+            }
+        }
+        statusElement.textContent = "Beleg gespeichert.";
+        await belegeAnzeigen(ausgabeId, statusElement.parentElement.querySelector(".beleg-liste"));
+    } catch (fehler) {
+        console.error("Beleg-Upload fehlgeschlagen:", fehler);
+        statusElement.textContent = "Upload fehlgeschlagen.";
+        alert("Der Beleg konnte nicht gespeichert werden: " + (fehler.message || "Unbekannter Fehler"));
+    }
+}
+
 async function ausgabeHinzufuegen() {
     const zweck = document.getElementById("zweckInput").value.trim();
     const betrag = document.getElementById("ausgabeBetragInput").value;
@@ -1523,19 +1691,49 @@ function ausgabeEintragErstellen(id, zweck, betrag, zahlungsDatum, zahlungsart) 
     datum.className = "ausgabe-datum";
     const datumsWert = datumAlsDate(eintrag.dataset.datum);
     datum.textContent = "📅 " + new Intl.DateTimeFormat("de-DE", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
+        day: "2-digit", month: "short", year: "numeric"
     }).format(datumsWert);
     datum.setAttribute("aria-label", "Bezahlt am " + new Intl.DateTimeFormat("de-DE", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric"
+        day: "2-digit", month: "long", year: "numeric"
     }).format(datumsWert));
 
     const zahlungsartAnzeige = document.createElement("span");
     zahlungsartAnzeige.className = "ausgabe-datum";
     zahlungsartAnzeige.textContent = "💳 " + eintrag.dataset.zahlungsart;
+
+    // Beleg-Upload: Gastmodus speichert lokal in IndexedDB, angemeldete Konten in Supabase.
+    const belegBereich = document.createElement("div");
+    belegBereich.className = "beleg-bereich";
+
+    const belegInput = document.createElement("input");
+    belegInput.type = "file";
+    belegInput.accept = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
+    belegInput.className = "beleg-datei-input";
+    belegInput.setAttribute("aria-label", "Belegdatei für " + zweck + " auswählen");
+
+    const belegButton = document.createElement("button");
+    belegButton.type = "button";
+    belegButton.className = "beleg-hochladen";
+    belegButton.textContent = "📎 Beleg hochladen";
+    belegButton.onclick = function () { belegInput.click(); };
+
+    const belegStatus = document.createElement("span");
+    belegStatus.className = "beleg-status";
+    belegStatus.setAttribute("role", "status");
+
+    const belegListe = document.createElement("div");
+    belegListe.className = "beleg-liste";
+    belegInput.onchange = async function () {
+        const datei = belegInput.files && belegInput.files[0];
+        await belegHochladen(id, datei, belegStatus);
+        belegInput.value = "";
+    };
+
+    belegBereich.appendChild(belegButton);
+    belegBereich.appendChild(belegInput);
+    belegBereich.appendChild(belegStatus);
+    belegBereich.appendChild(belegListe);
+    belegeAnzeigen(id, belegListe);
 
     const bearbeitenButton = document.createElement("button");
     bearbeitenButton.type = "button";
@@ -1563,6 +1761,15 @@ function ausgabeEintragErstellen(id, zweck, betrag, zahlungsDatum, zahlungsart) 
             return;
         }
 
+        // Nur lokale Belege dieser Ausgabe entfernen; andere lokale Daten bleiben unberührt.
+        if (gastModus) {
+            try {
+                const zugehoerigeBelege = await lokaleBelegeFuerAusgabe(id);
+                for (const beleg of zugehoerigeBelege) await lokalenBelegLoeschen(beleg.id);
+            } catch (fehler) {
+                console.error("Lokale Belege konnten nicht vollständig entfernt werden:", fehler);
+            }
+        }
         eintrag.remove();
         kassenstandAktualisieren();
     };
@@ -1570,6 +1777,7 @@ function ausgabeEintragErstellen(id, zweck, betrag, zahlungsDatum, zahlungsart) 
     eintrag.appendChild(text);
     eintrag.appendChild(datum);
     eintrag.appendChild(zahlungsartAnzeige);
+    eintrag.appendChild(belegBereich);
     eintrag.appendChild(bearbeitenButton);
     eintrag.appendChild(loeschenButton);
     liste.appendChild(eintrag);
